@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- La Terra Autisti - versione 1.28 (collegata alla cartella Dropbox "Autisti La Terra") - 11 dicembre 2026 -->
+<!-- La Terra Autisti - versione 1.29 (collegata alla cartella Dropbox "Autisti La Terra") - 12 dicembre 2026 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -749,7 +749,7 @@ nav.tabs .pall{position:absolute;top:6px;left:calc(50% + 9px);min-width:19px;hei
     <div class="gate-body" id="gateChi"></div>
     <div class="gate-body" id="gatePw" hidden></div>
   </div>
-  <p class="gate-ver">La Terra Autisti · versione 1.28</p>
+  <p class="gate-ver">La Terra Autisti · versione 1.29</p>
 </div>
 <input type="file" id="fotoInput" accept="image/*" capture="environment" hidden>
 
@@ -1316,9 +1316,14 @@ const DOMANI=piu(OGGI,1);
 const FERMI={RI:{ic:"🏡",breve:"a riposo"},RM:{ic:"🔧",breve:"in rimessa"}};
 const tipoFermo=g=>{if(!(S&&S.dati==="reale"&&R&&R.riposi))return null;let v=String(R.riposi[g]||"").toUpperCase();if(v==="RC")v="RI";return FERMI[v]?v:null;}; // dalla 1.7 il compensativo è un riposo come gli altri
 const nomeBreve=()=>S?(S.dati==="reale"?S.autista.nome.trim().split(/\s+/).pop():S.autista.nome.split(" ")[0]):"";
-// dalla 1.6: l'animazione a tutto schermo è solo per DOMANI; per OGGI c'è soltanto il riquadro in cima a Servizi
+// dalla 1.6 l'animazione a tutto schermo era solo per DOMANI (per OGGI c'è il riquadro in cima a Servizi).
+// Dalla 1.29: il riposo o la rimessa di OGGI che l'autista non ha mai confermato con OK (per esempio la sera prima non ha
+// aperto l'app) si mostrano anche il giorno stesso, prima di quelli di domani. Già confermati: solo il riquadro, come prima.
+const fermoDi=g=>{const t=tipoFermo(g);return t?{t:t,g:g,q:g===OGGI?"OGGI":"DOMANI",poi:null}:null;};
 function fermoDaMostrare(){
-  const d=tipoFermo(DOMANI);return d?{t:d,g:DOMANI,q:"DOMANI",poi:null}:null;
+  const o=fermoDi(OGGI),v=o&&R&&R.visti&&R.visti[OGGI];
+  if(o&&!(v&&v.c===(o.t==="RM"?"RM":"RI")))return o;
+  return fermoDi(DOMANI);
 }
 const chiaveFermo=f=>f?f.t+"|"+f.g+"|"+(f.poi||""):"";
 function etichettaFermo(g){const t=tipoFermo(g);return t==="RI"?"riposo":t==="RM"?"in rimessa":"niente crocette (presenze)";}
@@ -1574,7 +1579,7 @@ function festaDelGiorno(dopo){
   const f=festaDi(OGGI);if(!f||leggi_ls(FESTA_K)===OGGI)return false;
   scrivi_ls(FESTA_K,OGGI);return mostraFesta(f.k,dopo);
 }
-// all'apertura: prima la festa, poi il riposo o la rimessa di domani (poi la domanda su ieri)
+// all'apertura: prima la festa, poi il riposo o la rimessa (di oggi se non è mai stato confermato, dalla 1.29; se no di domani), poi la domanda su ieri
 function aperturaDelGiorno(fine){
   const dopoInsieme=()=>{if(!mostraInsieme(fine)&&fine)fine();}; // dalla 1.14: dopo il riposo o la rimessa, gli autisti insieme
   const dopoFesta=()=>{if(!mostraFermo(null,dopoInsieme))dopoInsieme();};
@@ -1672,7 +1677,9 @@ function chiudiFermo(){
   const box=$("relax");if(box.hidden||box.classList.contains("via"))return;
   const fermo=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   box.classList.add("via");
-  setTimeout(()=>{box.hidden=true;box.classList.remove("via");box.innerHTML="";fermoAperto=null;const d=fermoDopo;fermoDopo=null;if(d)d();},fermo?0:330);
+  setTimeout(()=>{box.hidden=true;box.classList.remove("via");box.innerHTML="";const eraFermo=!!fermoAperto;fermoAperto=null;const d=fermoDopo;fermoDopo=null;if(d)d();
+    if(eraFermo)setTimeout(()=>{fermoAttese=0;fermoQuandoLibero();},500); /* dalla 1.29: dopo OK su oggi, se anche domani è da confermare compare da sola */
+  },fermo?0:330);
 }
 /* ---- dalla 1.27: riposo e rimessa di domani non si perdono più ----
    Prima il file dei riposi si leggeva per ultimo, dopo tutti i fogli di servizio: con poco campo arrivava quando l'app
@@ -1819,7 +1826,7 @@ function renderProfilo(){
     $("v-profilo").innerHTML='<div style="margin-bottom:6px"><button class="indietro-p" data-az="imp-chiudi">‹ Profilo</button></div><h2>Impostazioni</h2><p class="sub">Da usare solo se te lo chiede l\'ufficio.</p>'+
       htmlNotifiche()+htmlApertura()+htmlLettura()+htmlHome()+ // dalla 1.17: TUTTE le impostazioni stanno qui
       '<div class="riq"><h4>Esci dall\'app</h4><div class="intest">Dopo, per rientrare serve di nuovo la password. Da usare solo se te lo chiede l\'ufficio.</div><div class="campi"><button class="btn ghost" data-az="esci">Esci</button></div></div>'+ // dalla 1.20
-      '<p class="versione">La Terra Autisti · versione 1.28</p>';
+      '<p class="versione">La Terra Autisti · versione 1.29</p>';
     return;
   }
   $("v-profilo").innerHTML='<h2 class="prof-tit" data-az="prof-tocco">Profilo</h2>'+
@@ -1841,7 +1848,7 @@ function renderProfilo(){
       '<p class="rx-prove-t">Riposo di domani</p><div class="campi rx-prove" style="padding-top:6px">'+["inverno","primavera","estate","autunno"].map(k=>'<button class="btn ghost" data-az="scena-prova" data-s="'+k+'">'+IC_STAGIONE[k]+' '+NOMI_STAGIONE[k]+'</button>').join("")+'<button class="btn ghost" data-az="relax-prova" data-t="RM">🔧 Rimessa</button><button class="btn ghost" data-az="insieme-prova" data-v="stesso">👥 Insieme, stesso pullman</button><button class="btn ghost" data-az="insieme-prova" data-v="separati">🚌 Insieme, pullman separati</button></div>'+
       '<p class="rx-prove-t">Feste</p><div class="campi rx-prove" style="padding-top:6px">'+Object.keys(FESTE).map(k=>'<button class="btn ghost" data-az="scena-prova" data-s="'+k+'">'+FESTE[k].ic+' '+FESTE[k].nome+'</button>').join("")+'</div></div>')+
     (reale?"":'<button class="btn ghost" data-az="esci">Esci</button>')+ // dalla 1.20: sul telefono collegato «Esci» sta nella pagina nascosta
-    (reale?'<p class="versione">La Terra Autisti · versione 1.28</p>':'<p class="versione">La Terra Autisti · versione 1.28 · prova<br>Nomi, clienti e importi sono inventati.</p>');
+    (reale?'<p class="versione">La Terra Autisti · versione 1.29</p>':'<p class="versione">La Terra Autisti · versione 1.29 · prova<br>Nomi, clienti e importi sono inventati.</p>');
 }
 
 /* ============ accesso: chi sei, password, resta collegato ============ */
@@ -2470,7 +2477,7 @@ function pulisciVisti(){
   if(!R)return;if(!R.visti||typeof R.visti!=="object")R.visti={};const lim=piu(OGGI,-7);
   Object.keys(R.visti).forEach(g=>{const v=R.visti[g];if(!/^\d{4}-\d\d-\d\d$/.test(g)||g<lim||!v||(v.c!=="RI"&&v.c!=="RM"))delete R.visti[g];});
 }
-function vistiJson(){pulisciVisti();const g={};Object.keys(R.visti).sort().forEach(k=>{g[k]={c:R.visti[k].c,at:String(R.visti[k].at||"")};});return {v:1,autista:conn.a,autistaId:MIO_ID,app:"1.28",giorni:g};}
+function vistiJson(){pulisciVisti();const g={};Object.keys(R.visti).sort().forEach(k=>{g[k]={c:R.visti[k].c,at:String(R.visti[k].at||"")};});return {v:1,autista:conn.a,autistaId:MIO_ID,app:"1.29",giorni:g};}
 function registraVisto(){
   const f=fermoAperto;if(!f||!S||S.dati!=="reale"||!R||!conn)return;
   pulisciVisti();const c=f.t==="RM"?"RM":"RI",v=R.visti[f.g];
@@ -2676,7 +2683,7 @@ function proteggiDati(){
 }
 function segnaAttesaPw(){if(!conn)return;if(!chiedePwAt)chiedePwAt=new Date().toISOString();scriviTelefono().catch(()=>{});}
 function telefonoJson(){
-  return {v:1,autista:conn.a,collegatoAt:conn.at,ultimoAccesso:aperturaAt,dispositivo:etichettaDispositivo(),app:"1.28",
+  return {v:1,autista:conn.a,collegatoAt:conn.at,ultimoAccesso:aperturaAt,dispositivo:etichettaDispositivo(),app:"1.29",
     aggiornatoAt:(R&&R.ultimo)||"",ultimoInvio:(R&&R.ultimoInvio)||"",daInviare:R?daInviare():0,
     problema:ultimoErrore?{at:String(ultimoErrore.at||""),t:String(ultimoErrore.t||"").slice(0,160)}:null,
     chiedePassword:chiedePwAt||"",datiProtetti:datiProtetti};
@@ -2831,7 +2838,7 @@ async function mostraPdf(s){
 // appena lo schermo è libero mostra «Ehi, c'è un aggiornamento!», la scarica con l'avanzamento vero, la mette nella copia
 // dell'app sul telefono e si riavvia da sola; dopo il riavvio dice «Aggiornata!». La copia dell'app la tiene il service
 // worker (sw.js 1.2): così l'app si apre subito, anche senza campo.
-const VERSIONE_APP="1.28",AGG_K="laterra-autisti-aggiornata",APP_CACHE="laterra-app",SEGNO_VER=/La Terra Autisti - versione (\d+(?:\.\d+)+)/;
+const VERSIONE_APP="1.29",AGG_K="laterra-autisti-aggiornata",APP_CACHE="laterra-app",SEGNO_VER=/La Terra Autisti - versione (\d+(?:\.\d+)+)/;
 const FILE_APP=["index.html","manifest.webmanifest","img/bus.png","img/ruota.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","vendor/pdf.min.mjs","vendor/pdf.worker.min.mjs"];
 const BUS_SVG=(cls)=>'<svg class="'+cls+'" viewBox="0 0 1000 308" aria-hidden="true"><ellipse cx="500" cy="300" rx="470" ry="8" fill="rgba(0,0,0,.28)"/><image href="img/bus.png" width="1000" height="308"/>'+[216.15,698.46].map(x=>'<image class="ruota" href="img/ruota.png" x="'+x+'" y="210.77" width="92" height="92"/>').join("")+'</svg>';
 function piuNuova(a,b){const x=String(a||"").split(".").map(Number),y=String(b||"").split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;}
@@ -3301,7 +3308,7 @@ document.addEventListener("click",e=>{
   switch(d.az){
     case "chiudi-vista":return chiudiVista();
     case "chiudi-sheet":return chiudiSheet();
-    case "relax-apri":return mostraFermo();
+    case "relax-apri":return mostraFermo(fermoDi(DOMANI)); /* dalla 1.29: il riquadro di domani apre domani */
     case "relax-chiudi":registraVisto();registraInsieme();return chiudiFermo();
     case "apertura-prova":mostraApertura(null);return;
     case "insieme-prova":return provaInsieme(d.v);

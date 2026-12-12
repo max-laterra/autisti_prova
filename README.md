@@ -1,6 +1,6 @@
 # La Terra Autisti – App dell'autista
 
-**Versione 1.28** — 12 dicembre 2026
+**Versione 1.29** — 12 dicembre 2026
 
 Il numero di versione è scritto anche nell'app, in fondo alla pagina **Profilo**:
 serve a controllare quale versione è arrivata sul telefono dopo un aggiornamento.
@@ -28,7 +28,7 @@ Vanno caricati tutti nella radice del repository **autisti_prova** su GitHub
 | File | A cosa serve |
 |---|---|
 | `index.html` | **È l'app.** |
-| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.22 versione 1.3; nella 1.27 e nella 1.28 è identico). |
+| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.22 versione 1.3; nella 1.27, nella 1.28 e nella 1.29 è identico). |
 | `manifest.webmanifest` | Nome e icona dell'app sulla schermata Home. |
 | `icons/` | Le icone. |
 | `img/` | Dalla 1.21: il pullman La Terra delle animazioni (`bus.png`) e la sua ruota (`ruota.png`, gira davvero). |
@@ -36,18 +36,56 @@ Vanno caricati tutti nella radice del repository **autisti_prova** su GitHub
 | `README.md` | Questo file. |
 
 Dopo il caricamento: sul telefono chiudi del tutto l'app, aspetta 10 minuti e
-riaprila. In fondo al Profilo deve esserci «versione 1.28». Dalla 1.21 i telefoni si
+riaprila. In fondo al Profilo deve esserci «versione 1.29». Dalla 1.21 i telefoni si
 aggiornano da soli con la schermata «Ehi, c'è un aggiornamento!».
 
-Per la 1.28 non va cambiato nient'altro: lavora con il **servizio notifiche** (Cloudflare), la
-**Diagnostica 1.3** e l'**app Presenze 1.13** già in uso con la 1.27 (i file che l'app scambia con
-loro sono identici a quelli della 1.27).
+Per la 1.29 non va cambiato nient'altro: funziona con il **servizio notifiche** (Cloudflare, 2.1 o
+2.2), la **Diagnostica 1.3** e l'**app Presenze** (1.12 o 1.13). I file che l'app scambia con loro
+sono identici a quelli della 1.27.
 
 **Regola per i numeri di versione (dalla 1.22).** Il numero va cambiato in tutti i punti
 insieme (riga 2 del file, `VERSIONE_APP`, le scritte «versione …» e `app:"…"`): se non
 coincidono l'app non si aggiorna (dalla 1.22 se ne accorge e non riprova per 24 ore). Per
 tornare a una versione precedente bisogna ricaricarla con un **numero più alto**: un
 telefono non torna mai a un numero più basso.
+
+---
+
+## Modifiche della versione 1.29 (riposo e rimessa di oggi non ancora confermati)
+
+**Che cosa contiene questo pacchetto.** È la 1.28 (busta spese, foto degli scontrini, memoria del
+telefono, con le correzioni della revisione indipendente) più una sola novità, chiesta dall'ufficio.
+
+- **«OGGI RIPOSO» e «OGGI IN RIMESSA».** Se l'autista non ha mai premuto OK sul riposo o sulla
+  rimessa di oggi (per esempio la sera prima non ha aperto l'app o non ha visto la notifica), il
+  giorno stesso, appena apre l'app, vede l'animazione a tutto schermo con la scritta «OGGI». Si
+  chiude solo con OK, come quella di domani, e con OK la conferma parte per l'ufficio. Prima, per
+  oggi, c'era soltanto il riquadro in cima a Servizi.
+- Se l'autista ha già confermato (la sera prima o in mattinata) non cambia niente: per oggi resta
+  solo il riquadro, come prima.
+- Se sono da confermare sia oggi sia domani, prima compare oggi; dopo OK compare domani da sola.
+- Come quella di domani, non copre mai una domanda o una finestra aperta (per esempio la domanda
+  sulle crocette di ieri): aspetta che lo schermo sia libero. Se l'ufficio toglie o cambia il
+  giorno mentre è a schermo, si chiude da sola senza conferma.
+- Il riquadro «Domani …» apre sempre l'animazione di domani.
+
+**Da sapere.** La conferma fatta il giorno stesso arriva nell'archivio delle Presenze come le altre
+(il servizio notifiche le passa tutte, dalla 2.1), ma l'app Presenze 1.13 colora «visto / non visto»
+solo i giorni da domani in poi: per il giorno stesso non la mostra.
+
+**Collaudo della 1.29.** Telefono finto (Chromium) e Dropbox finto, come per la 1.28.
+
+- 15 controlli nuovi, 15 superati: rimessa di oggi mai confermata (animazione «OGGI», conferma
+  all'ufficio, niente ripetizioni, riapertura con solo il riquadro), oggi e domani tutti e due da
+  confermare (prima oggi, poi domani da sola, due conferme), giorno tolto dall'ufficio con
+  l'animazione aperta, codici senza animazione (MA, LU), domanda sulle crocette di ieri (non viene
+  coperta), riquadro di domani, nessun errore di programma.
+- Gli stessi 15 controlli sulla 1.28: 8 falliscono, proprio quelli della novità (per oggi c'era solo
+  il riquadro). È la prova che il collaudo misura davvero il cambiamento.
+- Rifatti sulla 1.29 tutti i controlli della 1.28: 73 + 45 + 23 + 5 = 146, tutti superati. Uno solo
+  è cambiato apposta: il punto 8.1 della 1.27 («rimessa di oggi: solo il riquadro, nessuna
+  animazione») ora vale solo se la rimessa è già stata confermata.
+- Non è stata provata su telefoni veri.
 
 ---
 
