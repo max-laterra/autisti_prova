@@ -1,6 +1,6 @@
 # La Terra Autisti – App dell'autista
 
-**Versione 1.22** — 20 novembre 2026
+**Versione 1.28** — 12 dicembre 2026
 
 Il numero di versione è scritto anche nell'app, in fondo alla pagina **Profilo**:
 serve a controllare quale versione è arrivata sul telefono dopo un aggiornamento.
@@ -28,7 +28,7 @@ Vanno caricati tutti nella radice del repository **autisti_prova** su GitHub
 | File | A cosa serve |
 |---|---|
 | `index.html` | **È l'app.** |
-| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.22 versione 1.3). |
+| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.22 versione 1.3; nella 1.27 e nella 1.28 è identico). |
 | `manifest.webmanifest` | Nome e icona dell'app sulla schermata Home. |
 | `icons/` | Le icone. |
 | `img/` | Dalla 1.21: il pullman La Terra delle animazioni (`bus.png`) e la sua ruota (`ruota.png`, gira davvero). |
@@ -36,17 +36,255 @@ Vanno caricati tutti nella radice del repository **autisti_prova** su GitHub
 | `README.md` | Questo file. |
 
 Dopo il caricamento: sul telefono chiudi del tutto l'app, aspetta 10 minuti e
-riaprila. In fondo al Profilo deve esserci «versione 1.22». Dalla 1.21 i telefoni si
+riaprila. In fondo al Profilo deve esserci «versione 1.28». Dalla 1.21 i telefoni si
 aggiornano da soli con la schermata «Ehi, c'è un aggiornamento!».
 
-Questa versione va insieme al **servizio notifiche 2.1** (Cloudflare),
-alla **Diagnostica 1.3** e all'**app Presenze 1.11** (che non cambia).
+Per la 1.28 non va cambiato nient'altro: lavora con il **servizio notifiche** (Cloudflare), la
+**Diagnostica 1.3** e l'**app Presenze 1.13** già in uso con la 1.27 (i file che l'app scambia con
+loro sono identici a quelli della 1.27).
 
 **Regola per i numeri di versione (dalla 1.22).** Il numero va cambiato in tutti i punti
 insieme (riga 2 del file, `VERSIONE_APP`, le scritte «versione …» e `app:"…"`): se non
 coincidono l'app non si aggiorna (dalla 1.22 se ne accorge e non riprova per 24 ore). Per
 tornare a una versione precedente bisogna ricaricarla con un **numero più alto**: un
 telefono non torna mai a un numero più basso.
+
+---
+
+## Modifiche della versione 1.28 (busta spese, foto degli scontrini, memoria del telefono)
+
+**Che cosa contiene questo pacchetto.** È la 1.27 (riposi e rimesse che non si perdono più) con
+in più le migliorie che erano state preparate nelle versioni 1.23, 1.24 e 1.25, mai pubblicate.
+Il pacchetto della 1.25 non si è più trovato: quelle migliorie sono state **riscritte da capo**
+sopra la 1.27 partendo dagli appunti di progetto, non copiate dal vecchio codice. Per questo sono
+state collaudate tutte di nuovo e qualche dettaglio a schermo può essere diverso da come era
+nella 1.25. Cambiano `index.html` e questo README; `sw.js` e gli altri file sono identici alla
+1.27 (e alla 1.22). La 1.26 (portinaio) non è in questo pacchetto. Dopo la 1.28 gli zip 1.23,
+1.24 e 1.25 non vanno più caricati.
+
+**Che cosa vede di diverso l'autista.**
+
+- **Busta «in invio…».** Quando preme «Consegna» senza campo, la busta non dice più subito
+  «consegnata»: dice **«in invio all'ufficio…»** (nella busta, sul tasto in Servizi e sotto il
+  foglio) finché non è arrivata davvero, poi diventa «consegnata» e l'app avvisa «Busta n. …
+  arrivata all'ufficio». Una busta consegnata ma non ancora partita resta in vista nella pagina
+  Servizi anche se il tour è finito (prima spariva nell'archivio). Non c'è niente da fare: parte
+  da sola appena c'è campo.
+- **Stato su due righe**, in alto a destra. Sopra resta il collegamento («aggiornato alle
+  09:05», «senza rete: salvato sul telefono»…); sotto c'è quello che è ancora sul telefono:
+  **«tutto inviato»**, **«2 da inviare»**, «⚠ 1 foto da rifare», «⚠ non salvato».
+- **Riga rossa in cima** solo per le due cose che richiedono l'autista: una foto da rifare o il
+  telefono che non riesce a salvare. Non copre il tasto «Indietro» né la testata (la pagina
+  scende sotto la riga). Toccandola si apre la spiegazione o l'elenco delle foto da rifare.
+- **Foto dello scontrino persa dal telefono.** Se la foto grande non c'è più quando è il momento
+  di mandarla (memoria del telefono ripulita, archivio pieno), l'app **lo dice**: la spesa è
+  segnata «⚠ foto da rifare», la busta non si può consegnare finché non si decide, e dalla riga
+  rossa si sceglie **«Rifai la foto»** oppure **«Non ho più lo scontrino»**. La spesa intanto
+  arriva lo stesso all'ufficio (senza foto). Prima, al posto della foto grande partiva in
+  silenzio la miniatura (360 punti: uno scontrino non si legge) oppure niente; ora la miniatura
+  parte solo se l'autista risponde «Non ho più lo scontrino».
+- **Numeri scritti a mano.** I km scritti con il punto delle migliaia («125.300») valgono
+  125300 (prima diventavano 125). Un importo o dei km scritti male («12abc», «abc») non vengono
+  più letti a metà: l'importo non è accettato («Scrivi quanto hai pagato»), la casella dei km
+  diventa rossa finché non si corregge. «12,50», «12.50» e «1.250,00» si leggono come prima.
+  Anche i litri e i km del rifornimento scritti male non vengono più scartati in silenzio: l'app
+  lo dice («Controlla i litri…») e aspetta la correzione. I km scritti con la virgola delle
+  migliaia («125,300») valgono come con il punto.
+- **Dopo la consegna** le caselle di km e note si vedono spente (bordo tratteggiato), così è
+  chiaro che non si scrivono più.
+- **Busta piena.** Una busta tiene al massimo 400 spese: arrivati lì l'app lo dice («Busta
+  piena») invece di accettarne altre che non sarebbero mai arrivate all'ufficio.
+- **Schermi stretti** (meno di 360 punti): il logo in alto è più piccolo, così le due righe dello
+  stato ci stanno.
+
+**Che cosa cambia sotto, senza che l'autista debba fare niente.**
+
+- **I dati stanno in due memorie del telefono.** Prima c'era solo la memoria piccola del browser:
+  piena quella (capita con tante miniature di scontrini), le ultime spese restavano solo a schermo
+  e chiudendo l'app si perdevano. Ora ogni salvataggio va anche nell'archivio grande del telefono
+  (IndexedDB, lo stesso dove stanno già le foto e i PDF). Se la memoria piccola è piena, lì resta
+  una copia leggera (tutto tranne le miniature) e quella completa sta nell'archivio; all'apertura
+  vale la copia più recente. «⚠ non salvato» compare solo se non si riesce a scrivere in nessuna
+  delle due. Nel Profilo c'è la riga «Memoria del telefono»: «a posto», «piena: uso l'archivio»
+  oppure «⚠ non salva». La forma dei dati salvati è quella delle versioni precedenti: passando
+  dalla 1.22 o dalla 1.27 non si perde niente e non c'è niente da rifare.
+- **La busta non si scrive più «sopra» a quella di un altro.** Prima, se la stessa busta veniva
+  scritta da due parti (lo stesso autista con due telefoni, il collega che continua il tour, un
+  invio rimasto a metà), l'ultimo che scriveva cancellava le spese dell'altro. Ora il telefono
+  scrive solo se nella cartella c'è ancora la busta che conosce; se è cambiata la rilegge e
+  **unisce**: restano le spese aggiunte da tutti e due, una correzione fatta dall'altro resta,
+  una spesa tolta resta tolta. Se tutti e due hanno cambiato la stessa spesa (o lo stesso campo:
+  km, note) vale quella del telefono che sta scrivendo. Una risposta di Dropbox andata persa non
+  produce doppioni né riscritture inutili.
+- **Foto degli scontrini.** La foto grande si toglie dall'archivio del telefono appena è arrivata
+  all'ufficio (prima restava per sempre). Una spesa corretta mentre la sua foto sta partendo non
+  fa più partire la foto due volte. Eliminando una spesa la cui foto era già arrivata, la foto
+  **resta** nella cartella dell'ufficio: la busta non la nomina più, è solo un file in più tra gli
+  scontrini di quel servizio. Toglierla era pericoloso: se un altro telefono rimette la spesa,
+  perché nel frattempo l'aveva corretta, la spesa tornava con una foto che non c'era più.
+- **Pulizia dell'archivio**, una volta per apertura dopo un aggiornamento riuscito: via le foto
+  grandi che non servono più e i PDF dei fogli che non sono più dell'autista. Non tocca i dati
+  dell'autista, le chiavi delle notifiche e i fogli prescaricati.
+
+**Che cosa non cambia.** Riposi, rimesse e conferme (1.27), fogli di servizio, crocette dei
+pasti, notifiche, password, collegamento e aggiornamento dell'app; i nomi e il contenuto dei file
+che l'app scrive nel Dropbox (`spese.json` ha gli stessi campi di prima; il file del telefono e
+quelli dei pasti sono identici); le scritte della prima riga dello stato; il servizio notifiche e
+l'Agenda non richiedono modifiche per questa versione.
+
+**Limiti noti (detti chiaramente).**
+
+- Il collaudo è fatto con un telefono finto (Chromium) e un Dropbox finto: **non è stata provata
+  su telefoni veri né sul Dropbox vero**. In particolare la risposta «la busta nel frattempo è
+  cambiata» è quella descritta nella documentazione di Dropbox (errore 409 `path/conflict`): il
+  Dropbox finto la imita, quello vero va osservato alla prima busta scritta da due telefoni. Se
+  rispondesse in un altro modo l'app non perde niente: mostra «problema con l'ufficio: riprovo»,
+  tiene tutto sul telefono e, se la scrittura «solo se non è cambiata» non riesce per tre giri di
+  fila, la busta parte comunque come nelle versioni precedenti (scrivendo sopra, dopo averla
+  unita a quella della cartella): una busta che non parte mai sarebbe il guaio peggiore.
+- L'unione lavora per spesa intera, non campo per campo: se due telefoni correggono la stessa
+  spesa (uno l'importo, l'altro il luogo) vale tutta la spesa del telefono che scrive.
+- Al primo avvio dopo l'aggiornamento, una busta ancora sul telefono in cui i km erano stati
+  scritti con il punto («125.300», arrivati all'ufficio come 125) riparte da sola con il valore
+  giusto; lo stesso per km scritti male, che ripartono vuoti.
+- Se l'archivio grande risponde molto in ritardo (oltre 1,5 secondi; 6 se la memoria piccola era
+  piena) l'app entra con quello che ha e quando l'archivio arriva **aggiunge** quello che manca:
+  una spesa eliminata proprio in quei secondi può ricomparire.
+- Con l'archivio del telefono non disponibile (per esempio navigazione privata) l'app lavora come
+  la 1.27, con la sola memoria piccola.
+- Le migliorie sono state ricostruite dagli appunti: se nella 1.25 c'era qualcosa che negli
+  appunti non era scritto, qui non c'è.
+
+**Correzioni dopo la revisione indipendente del codice (12 dicembre 2026).** Prima della
+consegna il codice è stato riletto da un secondo controllo, che ha provato sul banco anche casi
+difficili (due telefoni sulla stessa busta, archivio del telefono lento, risposte perse). Ha
+trovato sei difetti, tutti corretti e riprovati:
+
+- **Spesa, km o consegna fatti mentre arriva un aggiornamento.** Se in quel momento l'app stava
+  ricevendo la busta cambiata da un altro telefono, quello che l'autista scriveva in quei secondi
+  poteva finire nella copia vecchia e sparire (c'era già nelle versioni precedenti). Ora la busta
+  si aggiorna «sul posto» e non si perde niente. Lo stesso per una crocetta dei pasti messa
+  mentre arriva una correzione dell'ufficio.
+- **Foto segnata «da rifare» per sbaglio.** Se l'archivio del telefono in quel momento non
+  rispondeva (capita appena riaperta l'app), la foto veniva data per persa anche se c'era. Ora
+  «non c'è» è distinto da «non sono riuscito a leggere»: nel secondo caso si riprova, e una foto
+  segnata «da rifare» che poi si ritrova parte da sola e l'avviso si toglie. «Non ho più lo
+  scontrino» prima controlla: se la foto grande c'è ancora, manda quella.
+- **Foto tolta dalla cartella dell'ufficio**: non si fa più (vedi sopra).
+- **Spesa aggiunta e subito eliminata con una risposta di Dropbox andata persa**: restava
+  all'ufficio e ricompariva sul telefono (c'era già nelle versioni precedenti). Ora l'app ricorda
+  l'ultimo invio rimasto in dubbio e, prima di mandare altro, guarda com'è la busta nella cartella.
+- **Tocco su «Profilo» nell'attimo dell'avvio** con l'archivio lento: dava un errore di programma.
+- **Telefono ricollegato con un codice nuovo**: in un caso raro poteva tornare una vecchia copia
+  dei dati rimasta nell'archivio. Ora quella copia viene cancellata e ignorata.
+
+In più: la copia dei dati nell'archivio si legge con pazienza (se l'archivio non risponde si
+riprova fino a 4 volte prima di riscriverla, perché potrebbe essere più nuova di quella della
+memoria piccola); la riga rossa toccata mentre si sta scrivendo una spesa non chiude più il modulo.
+
+**Collaudo.** Telefono finto con Dropbox finto che rispetta i modi di scrittura veri (solo se non
+esiste, solo se è ancora quella revisione, risposta persa, foto in formato binario, cancellazioni),
+memoria del telefono piena o lenta a comando. Con la 1.28: **146 controlli su 146**.
+
+- 73 nuovi: scrittura della busta e riga di stato (5), busta scritta anche da un altro telefono
+  (9), consegna (8), memoria del telefono (16), foto degli scontrini (12), numeri (6), schermo (2),
+  passaggio dalla 1.27 e dalla 1.22 sullo stesso telefono con una spesa e una foto non ancora
+  partite (8), correzioni dopo la revisione (6), nessun errore di programma in tutte le prove (1);
+- i 73 della 1.27 rifatti sulla 1.28 (45 + 23 + 5): riposi, rimesse e le parti che non dovevano
+  cambiare.
+
+Giro di controllo: gli stessi 59 controlli nuovi (senza quelli di passaggio) fatti girare sulla
+1.27 si fermano a 36 eseguiti, di cui 8 passati (sono i comportamenti che c'erano già); quattro
+gruppi si interrompono a metà perché sulla 1.27 mancano la seconda riga dello stato e la riga
+rossa. È la prova che il collaudo misura davvero le novità. Durante il collaudo sono venuti
+fuori e sono stati corretti due difetti della riscrittura (una busta riscritta due volte dopo
+una risposta persa; una correzione ai litri che in un caso non ripartiva).
+
+Dopo le correzioni della revisione sono state rifatte sulla versione corretta anche le prove
+scritte dal secondo controllo: i casi in cui aveva trovato i sei difetti (ora non si ripresentano),
+busta riaperta dall'ufficio, cambio di collegamento, telefono nuovo, passaggio dei km, e nove
+prove «a caso» con due telefoni sulla stessa busta (aggiungi, correggi, elimina, km, note, ognuno
+ogni tanto senza rete): alla fine cartella e telefoni dicono la stessa cosa. Le prove nuove sulle
+correzioni, fatte girare sulla versione di prima della revisione, falliscono.
+
+---
+
+## Modifiche della versione 1.27 (riposi e rimesse che non si perdono più)
+
+**Che cosa contiene questo pacchetto.** È la 1.22 (quella online fino al 9 dicembre 2026)
+con la sola correzione descritta qui sotto. Cambia soltanto `index.html`; `sw.js` e gli
+altri file sono identici alla 1.22. Le versioni 1.23, 1.24 e 1.25 (preparate ma mai
+pubblicate) e la 1.26 (portinaio, mai consegnata) **non** sono in questo pacchetto:
+rientrano nella versione successiva. Dopo aver pubblicato la 1.27 gli zip 1.23, 1.24 e 1.25
+non vanno più caricati (un telefono non torna mai a un numero più basso).
+
+**Il difetto (trovato sui dati veri del 9/12/2026 e riprodotto in prova).**
+L'ufficio segnava «domani in rimessa» (o riposo) nell'app Presenze, il servizio notifiche
+scriveva il file sul Dropbox e mandava la notifica, ma sul telefono a volte l'animazione
+«DOMANI IN RIMESSA» non compariva e all'ufficio non arrivava la conferma. Cause, tutte
+dentro l'app:
+
+1. il file dei riposi (`/telefoni/presenze/<autista>.json`) veniva letto **per ultimo**,
+   dopo l'elenco di tutta la cartella dei servizi e dopo tutti i fogli nuovi (anche quelli
+   degli altri autisti): proprio nel pomeriggio, quando l'ufficio prepara i fogli del giorno
+   dopo, l'aggiornamento è il più lungo della giornata;
+2. all'apertura l'app aspettava l'aggiornamento **al massimo 5 secondi** (sui telefoni veri
+   dura da 3,5 a 5,9 secondi anche in un momento tranquillo), poi andava avanti con i dati
+   vecchi;
+3. se il file arrivava dopo, mentre a schermo c'era la domanda «Ieri non hai messo la
+   crocetta» o un'altra schermata, l'animazione veniva **scartata e non tornava più** (restava
+   solo il riquadro nell'elenco dei servizi, che non manda la conferma);
+4. bastava **un solo errore passeggero** di Dropbox su un file qualsiasi per saltare la
+   lettura dei riposi, e il tentativo successivo era dopo due minuti;
+5. quello che l'app aveva già scaricato si salvava solo alla fine: chiudendo l'app prima
+   (apertura di pochi secondi) al giro dopo si ripartiva da capo.
+
+**Che cosa cambia.**
+
+- **Il file dei riposi si legge per primo e per conto suo**, mentre sotto l'app continua con
+  i fogli di servizio. Arriva in 1–2 secondi anche quando il resto è lento, e un problema con
+  i fogli non lo ferma più.
+- **L'animazione non si perde più.** Finché il giorno di domani non è confermato con **OK**,
+  l'app la ripropone da sola appena lo schermo è libero: dopo una domanda, dopo aver chiuso
+  una finestra o il foglio di servizio, e ogni volta che si torna nell'app (senza aspettare i
+  3 minuti dell'animazione di apertura). Se arriva mentre l'autista sta facendo altro (una
+  domanda, una finestra aperta, il foglio di servizio, un campo in cui sta scrivendo) aspetta
+  che abbia finito. Dopo l'OK non insiste più.
+- **Dopo un problema di rete l'app riprova da sola dopo 5, 15 e 40 secondi** (prima sempre due
+  minuti), poi torna al giro normale. Quando torna il campo o si torna nell'app riparte subito.
+- **Un'apertura breve non butta via il lavoro**: i fogli già scaricati si salvano strada
+  facendo.
+- Se il file dei riposi non si riesce a leggere nemmeno al secondo tentativo, i fogli di
+  servizio arrivano lo stesso (prima si fermava tutto); in alto compare «ufficio non
+  raggiungibile: riprovo», l'app riprova presto e il problema si vede nella Diagnostica.
+  Una lettura che resta appesa a metà viene lasciata dopo 30 secondi (non blocca più tutto).
+- **La conferma (tasto OK) parte per prima** fra le cose da mandare all'ufficio: prima era in
+  coda dietro le buste e le foto degli scontrini.
+- **Se l'ufficio toglie o cambia il giorno**, l'animazione fatta con i dati vecchi si chiude da
+  sola senza mandare conferme, e la conferma già data per quel giorno viene tolta: se l'ufficio
+  rimette lo stesso giorno, l'autista lo conferma di nuovo (nell'app Presenze l'icona torna
+  grigia finché non preme OK).
+- **Un foglio di servizio nuovo non resta più invisibile.** Difetto che c'era anche nella 1.22:
+  se l'aggiornamento si interrompeva dopo aver scaricato un foglio nuovo, il foglio era sul
+  telefono ma nell'elenco compariva solo chiudendo e riaprendo l'app. Ora compare al giro dopo
+  (pochi secondi).
+- **App lasciata aperta a mezzanotte**: riparte da sola con il giorno nuovo (prima solo uscendo
+  e rientrando), così «domani» è sempre il giorno giusto.
+
+**Che cosa non cambia.** L'animazione a tutto schermo resta solo per **domani** (per oggi c'è
+il riquadro in cima a Servizi, come dalla 1.6); si chiude solo con OK; alla riapertura dell'app
+si rivede come prima; il compensativo resta un riposo; fogli, buste, crocette, notifiche e
+aggiornamento dell'app funzionano come nella 1.22 (confronto fianco a fianco nel collaudo).
+
+**L'altra metà del problema** era nell'app Presenze (corretta nella Presenze 1.13): un riposo o
+una rimessa segnati mentre un'altra presenza stava partendo verso l'archivio andavano persi e non
+arrivavano mai né al servizio notifiche né all'autista.
+
+**Collaudo.** Telefono finto con Dropbox finto e rete lenta o guasta: 73 controlli su 73 con la
+1.27 (45 sul difetto e sulle parti che non dovevano cambiare, 23 sulle correzioni aggiunte dopo
+una revisione indipendente del codice, 5 controlli veloci su ingresso, password e memoria già
+esistente della 1.22). Gli stessi controlli sulla 1.22 falliscono proprio nei punti corretti
+(29 su 45 e 7 su 23): è la prova che il collaudo misura davvero il difetto.
 
 ---
 
