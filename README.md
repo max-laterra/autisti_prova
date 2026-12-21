@@ -1,6 +1,6 @@
 # La Terra Autisti – App dell'autista
 
-**Versione 1.29** — 12 dicembre 2026
+**Versione 1.30** — 21 dicembre 2026
 
 Il numero di versione è scritto anche nell'app, in fondo alla pagina **Profilo**:
 serve a controllare quale versione è arrivata sul telefono dopo un aggiornamento.
@@ -28,26 +28,140 @@ Vanno caricati tutti nella radice del repository **autisti_prova** su GitHub
 | File | A cosa serve |
 |---|---|
 | `index.html` | **È l'app.** |
-| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.22 versione 1.3; nella 1.27, nella 1.28 e nella 1.29 è identico). |
+| `sw.js` | Riceve le notifiche, apre l'app quando le tocchi e tiene sul telefono la copia dell'app (dalla 1.30 versione 1.4: scarica il foglio della notifica anche attraverso il portinaio). |
+| `portinaio.txt` | **Dalla 1.30.** Nella prima riga c'è l'indirizzo del **portinaio autisti** (Cloudflare). **Va scritto prima di caricare il pacchetto**: vedi sotto. |
 | `manifest.webmanifest` | Nome e icona dell'app sulla schermata Home. |
 | `icons/` | Le icone. |
 | `img/` | Dalla 1.21: il pullman La Terra delle animazioni (`bus.png`) e la sua ruota (`ruota.png`, gira davvero). |
 | `vendor/` | La libreria che mostra i fogli di servizio in PDF (pdf.js, licenza Apache 2.0) e la licenza del carattere Archivo (SIL OFL). |
 | `README.md` | Questo file. |
 
+**Prima di caricare (dalla 1.30): il file `portinaio.txt`.** Aprilo con il Blocco note e al posto
+della prima riga scrivi l'indirizzo del Worker «portinaio-autisti», come lo mostra Cloudflare (per
+esempio `https://portinaio-autisti.nome.workers.dev`). Le altre righe lasciale come sono. Finché
+c'è scritto `IL-TUO-NOME`, i telefoni non possono collegarsi con il codice e la lettura degli
+scontrini resta spenta; il resto dell'app funziona come prima. L'indirizzo non è un segreto.
+
 Dopo il caricamento: sul telefono chiudi del tutto l'app, aspetta 10 minuti e
-riaprila. In fondo al Profilo deve esserci «versione 1.29». Dalla 1.21 i telefoni si
+riaprila. In fondo al Profilo deve esserci «versione 1.30». Dalla 1.21 i telefoni si
 aggiornano da soli con la schermata «Ehi, c'è un aggiornamento!».
 
-Per la 1.29 non va cambiato nient'altro: funziona con il **servizio notifiche** (Cloudflare, 2.1 o
-2.2), la **Diagnostica 1.3** e l'**app Presenze** (1.12 o 1.13). I file che l'app scambia con loro
-sono identici a quelli della 1.27.
+La 1.30 funziona con il **portinaio autisti 1.0** e il **servizio notifiche 2.3** (Cloudflare), la
+**Diagnostica 1.3** e l'**app Presenze** (1.12 o 1.13). Con il servizio notifiche 2.2 funziona lo
+stesso, ma i telefoni bloccati continuano a ricevere le notifiche e Malattia e Lutto arrivano ancora
+come «no».
 
 **Regola per i numeri di versione (dalla 1.22).** Il numero va cambiato in tutti i punti
 insieme (riga 2 del file, `VERSIONE_APP`, le scritte «versione …» e `app:"…"`): se non
 coincidono l'app non si aggiorna (dalla 1.22 se ne accorge e non riprova per 24 ore). Per
 tornare a una versione precedente bisogna ricaricarla con un **numero più alto**: un
 telefono non torna mai a un numero più basso.
+
+---
+
+## Modifiche della versione 1.30 (dati separati: ogni autista vede solo i suoi)
+
+**Perché.** Il titolare ha deciso tre cose: ogni autista deve vedere solo i suoi dati; la lettura
+degli scontrini con Google Gemini resta, ma la chiave non deve stare sui telefoni; i dati sanitari
+(Malattia e Lutto) li vedono solo i Master. Lo schema completo, concordato con la chat dell'Agenda
+Flotta, è nel documento «Schema definitivo dati separati» del 21/12/2026.
+
+**Il portinaio autisti.** È un servizio nuovo su Cloudflare (Worker «portinaio-autisti», versione
+1.0), separato dal servizio notifiche. Sta tra i telefoni e Dropbox: la chiave Dropbox e la chiave
+Google stanno solo lì, nei suoi «Secret». A ogni richiesta controlla chi è il telefono e gli dà
+solo i suoi fogli.
+
+### 1. Collegamento con il codice (link `#q=`)
+
+- L'Agenda crea un codice di 24 lettere e cifre, valido 72 ore e **una volta sola**, e lo mostra
+  come QR o link (`…/autisti_prova/#q=<codice>`). Si può anche incollare il codice da solo.
+- Sul telefono nuovo: l'app chiede al portinaio di chi è il codice, si collega e scarica i fogli
+  come prima. Sul telefono non c'è nessuna chiave Dropbox: solo una chiave sua, che vale solo
+  per il portinaio.
+- Sul telefono che ha già il vecchio link (`#c=`): l'app mostra per chi è il codice e chiede
+  conferma. **Prima** manda all'ufficio, con il collegamento vecchio, quello che è rimasto sul
+  telefono (spese, foto, crocette), poi passa al codice. Se il codice è dello stesso autista i
+  dati restano; se è di un altro autista avvisa che i dati di prima si cancellano.
+- Il vecchio link `#c=` continua a funzionare per i telefoni non ancora ricollegati. Un vecchio
+  link aperto su un telefono già collegato con il codice viene rifiutato.
+- Nel Profilo c'è la riga «Collegamento: con il codice / con il link vecchio». Lo stesso dato
+  arriva all'ufficio nel file del telefono (`"collegamento": "codice"` o `"chiave"`), così l'Agenda
+  sa quali telefoni restano da ricollegare.
+- **iPhone, icona sulla Home.** «Aggiungi alla schermata Home» chiede al portinaio un codice di 30
+  minuti che vale una volta sola: l'icona ha così una chiave sua sullo stesso telefono.
+- **L'icona con il vecchio link passa al codice da sola.** Su iPhone il QR si apre in Safari, mentre
+  l'autista lavora con l'icona, che ha una memoria sua. Quando l'ufficio ha collegato con il codice
+  lo stesso telefono per lo stesso autista, l'icona se ne accorge (all'apertura, poi al massimo ogni 2
+  ore) e passa al codice senza perdere niente. Per questo l'ufficio deve ricollegare ogni telefono
+  con lo stesso «P» del suo vecchio link.
+- **QR nuovo dello stesso autista per lo stesso telefono:** le altre app del telefono restano
+  collegate (al massimo 6 chiavi per telefono). Un telefono perso o rubato si toglie con «Blocca».
+
+### 2. Cosa vede un telefono collegato con il codice
+
+- I suoi fogli, come prima.
+- Una busta di un servizio passato a un altro autista: solo date, numero della busta e pullman, e
+  nella busta **solo le sue righe** e le foto delle sue righe. Le righe dell'altro autista non
+  arrivano al telefono, e quando scrive restano come sono.
+- I colleghi dello stesso lavoro: solo nome, giorni, ora e pullman, per «sei insieme a…».
+  **Non** il loro PDF, l'itinerario, le spese o le crocette.
+- **Nuovo file `tappe.json`.** Per capire se due autisti fanno lo stesso giro con pullman diversi,
+  ogni telefono scrive nella cartella del proprio servizio un'impronta cifrata delle tappe del suo
+  foglio (niente testo). I colleghi confrontano le impronte invece di leggere il PDF degli altri.
+  Lo scrive solo quando c'è un collega con lo stesso lavoro.
+
+### 3. Telefono bloccato o ricollegato
+
+- Se l'ufficio **blocca** il telefono, entro un minuto l'app cancella collegamento, dati e password,
+  come già dalla 1.12.
+- Se la chiave del telefono non vale più per un altro motivo (per esempio lo stesso telefono è stato
+  dato a un altro autista), l'app **non cancella niente**: chiude lo schermo e scrive «Questo
+  telefono va ricollegato». Spese, foto e crocette non ancora inviate restano sul telefono e partono
+  appena arriva il codice dello stesso autista. Un codice di un altro autista avvisa prima che si
+  perdono, come sempre.
+- Un errore del portinaio (rete, guasto) non cancella niente: l'app riprova.
+
+### 4. Scontrini: la chiave Google non sta più sul telefono
+
+- Il campo per la chiave Google nella pagina nascosta «Impostazioni» non c'è più, e la chiave
+  salvata dalle versioni precedenti **si cancella da sola** alla prima apertura della 1.30.
+- La foto va al portinaio (già ridisegnata dall'app: senza dati EXIF e senza posizione GPS), che la
+  passa a Gemini con la chiave dell'ufficio e non la salva. Vale anche per i telefoni non ancora
+  ricollegati.
+- Tetto: 60 letture al giorno per telefono (si cambia nel portinaio con `TETTO_SCONTRINI`).
+- Se la lettura non è possibile l'autista vede il motivo (spenta, tetto, chiave Google
+  dell'ufficio non valida, quota finita, rete) e scrive lui l'importo; la foto resta allegata.
+
+### 5. Elenco dei siti permessi
+
+- Aggiunto il portinaio (`https://*.workers.dev`); tolto Google (`generativelanguage.googleapis.com`).
+- Dropbox resta finché tutti i telefoni non sono ricollegati: si toglie nella 1.31, insieme al
+  vecchio `#c=`.
+
+### 6. `sw.js` 1.4
+
+- Quando arriva la notifica di un foglio nuovo, il foglio si scarica anche attraverso il
+  portinaio (telefono collegato con il codice). Con il vecchio link resta come prima.
+
+**Collaudo della 1.30.** Telefono finto (Chromium), Dropbox finto e il portinaio 1.0 vero, fatto
+girare in locale.
+
+- Portinaio da solo: 56 controlli, 56 superati (codice una volta sola, scadenza, blocco, chi vede
+  cosa, busta passata, colleghi, scontrini e tetto, indice dei fogli, cartella vuota).
+- Revisione indipendente del portinaio, dell'app e del servizio notifiche: ha trovato un problema
+  grave (un telefono poteva iscriversi alle notifiche di un altro autista) e altri da correggere
+  (un foglio poteva sparire dall'elenco dopo un guasto di rete, la busta passata mostrava le righe
+  dell'altro autista, su iPhone si potevano perdere spese non inviate). Tutti corretti; 28
+  controlli nuovi sul portinaio, 28 superati.
+- App 1.30 con il portinaio: 76 controlli, 76 superati (collegamento con il codice, privacy dei
+  fogli, riposi e visti, busta e foto, scontrini, «insieme» con `tappe.json`, telefono con il
+  vecchio link, passaggio da `#c=` a `#q=`, icona sulla Home di iPhone, blocco e sblocco, telefono
+  «da ricollegare» che non perde le spese, icona con il vecchio link che passa al codice da sola,
+  errori del portinaio senza perdita di dati, portinaio non indicato, `sw.js`, nessun errore di
+  programma).
+- Rifatti sulla 1.30 i controlli delle versioni precedenti: 65 + 23 + 15 = 103 superati; dei 45
+  della 1.27 ne cambiano 2, apposta (il campo nuovo `collegamento` e la memoria di `tappe.json`).
+- Non è stata provata su telefoni veri.
 
 ---
 

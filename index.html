@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- La Terra Autisti - versione 1.29 (collegata alla cartella Dropbox "Autisti La Terra") - 12 dicembre 2026 -->
+<!-- La Terra Autisti - versione 1.30 (collegata alla cartella Dropbox "Autisti La Terra") - 21 dicembre 2026 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <!-- dalla 1.12: i soli siti con cui l'app può parlare (Content-Security-Policy). Se si aggiunge un servizio nuovo, va scritto in connect-src. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com https://generativelanguage.googleapis.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com https://*.workers.dev; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -749,7 +749,7 @@ nav.tabs .pall{position:absolute;top:6px;left:calc(50% + 9px);min-width:19px;hei
     <div class="gate-body" id="gateChi"></div>
     <div class="gate-body" id="gatePw" hidden></div>
   </div>
-  <p class="gate-ver">La Terra Autisti · versione 1.29</p>
+  <p class="gate-ver">La Terra Autisti · versione 1.30</p>
 </div>
 <input type="file" id="fotoInput" accept="image/*" capture="environment" hidden>
 
@@ -1171,38 +1171,12 @@ function domanda(s){
   'Esempio: {"importo": 25.00, "data": "2026-10-05", "esercente": "Parcheggio Templi", "citta": "Agrigento", "categoria": "parcheggi", "litri": null, "descrizione": "sosta bus"}';
 }
 const CHIAVE_AI="laterra-autisti-chiave-google",DENTRO_CLAUDE=!!(window.claude&&typeof window.claude.use==="function");
-function chiaveAI(){try{return (localStorage.getItem(CHIAVE_AI)||"").trim();}catch(_){return "";}}
+// dalla 1.30 la chiave Google non sta più sui telefoni: quella salvata dalle versioni precedenti si cancella
+try{localStorage.removeItem(CHIAVE_AI);}catch(_){}
 function estraiJson(t){
   t=String(t||"");try{return JSON.parse(t);}catch(_){}
   const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a<0||b<=a)return null;
   try{return JSON.parse(t.slice(a,b+1));}catch(_){return null;}
-}
-// fuori da Claude (es. su GitHub): la foto va a Google Gemini con la chiave salvata su questo telefono.
-// Si prova il primo modello dell'elenco; se Google risponde che non esiste più, si passa al successivo.
-const MODELLI_GEMINI=["gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-3.8-flash"];
-async function leggiConChiave(blob,s,chiave){
-  let b64;
-  try{b64=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(",")[1]);f.onerror=no;f.readAsDataURL(blob);});}catch(_){return {err:"errore"};}
-  const corpo=JSON.stringify({contents:[{parts:[{inline_data:{mime_type:"image/jpeg",data:b64}},{text:domanda(s)}]}],generationConfig:{responseMimeType:"application/json",temperature:0}});
-  for(const modello of MODELLI_GEMINI){
-    let r;
-    try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+modello+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":chiave},body:corpo});}
-    catch(_){return {err:"rete"};}
-    if(r.status===404)continue; // modello ritirato: si prova il prossimo
-    if(!r.ok){
-      let m="";try{m=String(((await r.json()).error||{}).message||"");}catch(_){}
-      if(r.status===429)return {err:/quota|billing|credit/i.test(m)?"credito":"rate_limited"};
-      if(r.status===400&&/api key/i.test(m))return {err:"chiave"};
-      if(r.status===401)return {err:"chiave"};
-      if(r.status===403)return {err:/referer|referrer|origin|blocked/i.test(m)?"indirizzo":"permesso"};
-      return {err:"errore"};
-    }
-    let j;try{j=await r.json();}catch(_){return {err:"errore"};}
-    const parti=((((j.candidates||[])[0]||{}).content||{}).parts)||[];
-    const o=estraiJson(parti.map(x=>(x&&x.text)||"").join(""));
-    return o?{ok:o}:{err:"errore"};
-  }
-  return {err:"errore"};
 }
 async function leggi(blob,s){
   if(DENTRO_CLAUDE){
@@ -1213,10 +1187,24 @@ async function leggi(blob,s){
       catch(e){return {err:(e&&e.code)||"errore"};}
     }
   }
-  const k=chiaveAI();if(!k)return {err:"assente"};
-  return leggiConChiave(blob,s,k);
+  return leggiDalPortinaio(blob,s);
 }
-const PERCHE={assente:"La lettura automatica non è ancora attiva su questo telefono (si accende dal Profilo). Scrivi tu l'importo: la foto resta allegata.",chiave:"La chiave Google non è valida: controllala nel Profilo. Intanto scrivi tu l'importo.",indirizzo:"La chiave Google non è autorizzata per questo indirizzo: va controllata la restrizione nella console di Google. Intanto scrivi tu l'importo.",permesso:"La chiave Google non può usare il servizio di lettura: va attivata la Generative Language API. Intanto scrivi tu l'importo.",credito:"La quota di letture di Google è finita. Scrivi tu l'importo e avvisa l'ufficio.",rete:"Non c'è connessione: scrivi tu l'importo, la foto resta allegata.",errore:"La lettura non è riuscita. Scrivi tu l'importo: la foto resta allegata.",not_granted:"La lettura automatica non è stata autorizzata. Scrivi tu l'importo.",rate_limited:"Troppe letture una dopo l'altra: riprova tra poco o scrivi tu l'importo.",image_rejected:"La foto non è leggibile. Riprova con più luce o scrivi tu l'importo."};
+// dalla 1.30: fuori da Claude la foto va al portinaio dell'ufficio (Cloudflare), che la fa leggere a Google Gemini con la
+// chiave che ha solo lui. Telefono collegato con il codice: la sua chiave del portinaio; con il link vecchio: il permesso
+// Dropbox del momento (il portinaio controlla che sia del Dropbox dell'ufficio).
+async function leggiDalPortinaio(blob,s){
+  if(!(S&&S.dati==="reale"&&conn))return {err:"prova"};
+  const u=await portinaioPronto();if(!u)return {err:"spenta"};
+  let b64;
+  try{b64=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(",")[1]);f.onerror=no;f.readAsDataURL(blob);});}catch(_){return {err:"errore"};}
+  const h={"Content-Type":"application/json"};
+  try{if(PM())h.Authorization="Bearer "+conn.t;else{h.Authorization="Dropbox "+(await token());h["X-Telefono"]=conn.p;}}catch(e){return {err:e&&e.code==="rete"?"rete":"errore"};}
+  let r;try{r=await fetchT(u+"/scontrino",{method:"POST",headers:h,body:JSON.stringify({img:b64,dal:s.dal,al:s.al||s.dal})},70000);}catch(_){return {err:"rete"};}
+  let j=null;try{j=await r.json();}catch(_){}
+  if(!r.ok||!j||typeof j!=="object")return {err:r.status===429||r.status>=500?"rete":"errore"};
+  return j.ok&&typeof j.ok==="object"?{ok:j.ok}:{err:String(j.err||"errore")};
+}
+const PERCHE={prova:"Nella prova la lettura automatica non c'è: scrivi tu l'importo.",spenta:"La lettura automatica non è attiva: scrivi tu l'importo, la foto resta allegata.",assente:"La lettura automatica non è attiva: scrivi tu l'importo, la foto resta allegata.",tetto:"Oggi la lettura automatica è già stata usata molte volte da questo telefono: scrivi tu l'importo, la foto resta allegata.",chiave:"La lettura automatica non funziona (la chiave Google del servizio dell'ufficio non è valida). Scrivi tu l'importo e avvisa l'ufficio.",indirizzo:"La lettura automatica non funziona (la chiave Google del servizio dell'ufficio ha una restrizione sbagliata). Scrivi tu l'importo e avvisa l'ufficio.",permesso:"La lettura automatica non funziona (per la chiave Google del servizio dell'ufficio va attivata la Generative Language API). Scrivi tu l'importo e avvisa l'ufficio.",credito:"La quota di letture di Google è finita. Scrivi tu l'importo e avvisa l'ufficio.",rete:"Non c'è connessione: scrivi tu l'importo, la foto resta allegata.",errore:"La lettura non è riuscita. Scrivi tu l'importo: la foto resta allegata.",not_granted:"La lettura automatica non è stata autorizzata. Scrivi tu l'importo.",rate_limited:"Troppe letture una dopo l'altra: riprova tra poco o scrivi tu l'importo.",image_rejected:"La foto non è leggibile. Riprova con più luce o scrivi tu l'importo."};
 async function nuovaFoto(file){
   if(!aperto||aperto.cosa!=="busta"||!file)return;const s=serv(aperto.id);
   apriModulo(s,null,"leggo");const giro=++mod.giro;
@@ -1805,10 +1793,8 @@ function salvaIeri(){
 // dalla 1.10: nel Profilo dei ragazzi solo notifiche, collegamento, intestazione ed Esci;
 // chiave degli scontrini e icona sulla Home stanno in «Impostazioni», che si apre toccando 6 volte la scritta «Profilo»
 let profiloImpostazioni=false,toccoProfilo=[];
-const htmlLettura=()=>'<div class="riq"><h4>Lettura automatica degli scontrini</h4><div class="intest">'+(chiaveAI()?'<b>Attiva su questo telefono.</b> Fotografa uno scontrino per provarla.':'<b>Non attiva.</b> Senza chiave le spese si scrivono a mano; la foto resta comunque allegata.')+'</div>'+
-      '<div class="campi" style="padding-top:0"><label class="campo"><span>Chiave Google (Gemini)</span><input id="chiaveIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(chiaveAI()?"chiave salvata (incolla per cambiarla)":"incolla qui la chiave")+'"></label>'+
-      '<button class="btn" data-az="salva-chiave">Salva la chiave</button>'+(chiaveAI()?'<button class="btn ghost" data-az="togli-chiave">Togli la chiave</button>':"")+
-      '<p class="note" style="margin:0">La chiave resta solo su questo telefono. Non va mai scritta su GitHub.</p></div></div>';
+// dalla 1.30: niente più chiave Google sul telefono (la lettura la fa il servizio dell'ufficio)
+const htmlLettura=()=>'<div class="riq"><h4>Lettura automatica degli scontrini</h4><div class="intest">'+(S&&S.dati==="reale"?'La foto dello scontrino la legge il servizio dell\'ufficio: sul telefono non c\'è nessuna chiave Google. Se la lettura non riesce, scrivi tu l\'importo: la foto resta allegata.':'Nella prova la lettura automatica non c\'è: funziona sui telefoni collegati all\'ufficio. Qui scrivi tu l\'importo.')+'</div></div>';
 // dalla 1.13: dopo quanti minuti senza usare l'app riparte l'animazione di apertura
 const htmlApertura=()=>'<div class="riq"><h4>Animazione di apertura</h4><div class="intest" style="padding-bottom:4px">Parte quando apri l\'app e quando ci torni dopo un po\' che non la usi.</div>'+
   '<div class="campi"><div class="not-riga" style="border-top:0;padding-top:0"><label for="aperturaMin">Quando torni dopo</label><select id="aperturaMin">'+
@@ -1826,7 +1812,7 @@ function renderProfilo(){
     $("v-profilo").innerHTML='<div style="margin-bottom:6px"><button class="indietro-p" data-az="imp-chiudi">‹ Profilo</button></div><h2>Impostazioni</h2><p class="sub">Da usare solo se te lo chiede l\'ufficio.</p>'+
       htmlNotifiche()+htmlApertura()+htmlLettura()+htmlHome()+ // dalla 1.17: TUTTE le impostazioni stanno qui
       '<div class="riq"><h4>Esci dall\'app</h4><div class="intest">Dopo, per rientrare serve di nuovo la password. Da usare solo se te lo chiede l\'ufficio.</div><div class="campi"><button class="btn ghost" data-az="esci">Esci</button></div></div>'+ // dalla 1.20
-      '<p class="versione">La Terra Autisti · versione 1.29</p>';
+      '<p class="versione">La Terra Autisti · versione 1.30</p>';
     return;
   }
   $("v-profilo").innerHTML='<h2 class="prof-tit" data-az="prof-tocco">Profilo</h2>'+
@@ -1837,6 +1823,7 @@ function renderProfilo(){
       '<div><span>Ultimo invio all\'ufficio</span><b>'+(R&&R.ultimoInvio?quando(R.ultimoInvio):"nessuno")+'</b></div>'+
       '<div><span>Da inviare</span><b>'+(R?(daInviare()||"niente"):"—")+'</b></div>'+
       '<div><span>Memoria del telefono</span><b>'+(nonSalvato?"⚠ non salva":lsIntero?"a posto":"piena: uso l\'archivio")+'</b></div>'+ // dalla 1.28
+      '<div><span>Collegamento</span><b>'+(PM()?"con il codice":"con il link vecchio")+'</b></div>'+ // dalla 1.30
       (ultimoErrore?'<p class="err"><b>Ultimo problema '+quando(ultimoErrore.at)+':</b> '+esc(ultimoErrore.t)+'</p>':"")+'</div>'+
       '<div class="campi" style="padding-top:0"><button class="btn ghost" data-az="aggiorna">Aggiorna e invia adesso</button></div></div>':"")+
     (reale?"":'<div class="profilo"><div class="nm">'+esc(S.autista.nome)+'</div><div class="rl">Autista · La Terra s.r.l. · sei entrato con la tua password</div></div>')+
@@ -1848,7 +1835,7 @@ function renderProfilo(){
       '<p class="rx-prove-t">Riposo di domani</p><div class="campi rx-prove" style="padding-top:6px">'+["inverno","primavera","estate","autunno"].map(k=>'<button class="btn ghost" data-az="scena-prova" data-s="'+k+'">'+IC_STAGIONE[k]+' '+NOMI_STAGIONE[k]+'</button>').join("")+'<button class="btn ghost" data-az="relax-prova" data-t="RM">🔧 Rimessa</button><button class="btn ghost" data-az="insieme-prova" data-v="stesso">👥 Insieme, stesso pullman</button><button class="btn ghost" data-az="insieme-prova" data-v="separati">🚌 Insieme, pullman separati</button></div>'+
       '<p class="rx-prove-t">Feste</p><div class="campi rx-prove" style="padding-top:6px">'+Object.keys(FESTE).map(k=>'<button class="btn ghost" data-az="scena-prova" data-s="'+k+'">'+FESTE[k].ic+' '+FESTE[k].nome+'</button>').join("")+'</div></div>')+
     (reale?"":'<button class="btn ghost" data-az="esci">Esci</button>')+ // dalla 1.20: sul telefono collegato «Esci» sta nella pagina nascosta
-    (reale?'<p class="versione">La Terra Autisti · versione 1.29</p>':'<p class="versione">La Terra Autisti · versione 1.29 · prova<br>Nomi, clienti e importi sono inventati.</p>');
+    (reale?'<p class="versione">La Terra Autisti · versione 1.30</p>':'<p class="versione">La Terra Autisti · versione 1.30 · prova<br>Nomi, clienti e importi sono inventati.</p>');
 }
 
 /* ============ accesso: chi sei, password, resta collegato ============ */
@@ -1935,9 +1922,46 @@ $("gatePw").addEventListener("keydown",e=>{if(e.key!=="Enter"||gateModo==="fuori
    Segue il foglio "COLLEGAMENTO TRA AGENDA FLOTTA (dalla 2.5) E APP DEGLI AUTISTI", versione 1 del 07/10/2026.
    L'Agenda scrive foglio.json, foglio.pdf e ufficio.json; l'app scrive solo telefoni/<p>.json, letto_<id>.json,
    spese.json, gli scontrini e (fuori dal foglio di collegamento) pasti/<id>/<mese>.json, che l'Agenda per ora non legge. */
-const HOME_NO="laterra-autisti-home-no",CONN_K="laterra-autisti-collegamento",STATO_K="laterra-autisti-reale",PW_K="laterra-autisti-pw",BLOCCO_K="laterra-autisti-bloccato";
+const HOME_NO="laterra-autisti-home-no",CONN_K="laterra-autisti-collegamento",STATO_K="laterra-autisti-reale",PW_K="laterra-autisti-pw",BLOCCO_K="laterra-autisti-bloccato",SCOLL_K="laterra-autisti-scollegato",CODICE_K="laterra-autisti-prova-codice";
 const DBX_API="https://api.dropboxapi.com",DBX_CONT="https://content.dropboxapi.com",PASTI="/telefoni/pasti/",VISTI="/telefoni/visti/";
 let conn=null,R=null,tok=null,MIO_ID="",ultimoErrore=null,cambioIn=null;
+/* ---- dalla 1.30: dati separati ----
+   Due modi di collegamento:
+   - «codice» (link #q= dell'Agenda, vale una volta sola): conn={modo:"p",t:"<telefono>.<chiave>",a,id,p,at}. Il telefono
+     non ha nessuna chiave Dropbox: tutto passa dal portinaio dell'ufficio (Cloudflare), che lascia passare solo i file
+     dell'autista. L'indirizzo del portinaio è nel file portinaio.txt, accanto all'app.
+   - «chiave» (link #c= delle versioni precedenti): conn={k,r,a,p,at,acc}, come prima. Resta finché il telefono non viene
+     ricollegato con il codice; dalla 1.31 non si accetta più. */
+const PORT_K="laterra-autisti-portinaio";
+let PORTINAIO="",portP=null,codiceIn=null;
+const PM=()=>!!(conn&&conn.modo==="p");
+const connOk=c=>!!(c&&(c.modo==="p"?c.t&&c.a&&c.p:c.k&&c.r&&c.a&&c.p));
+// l'indirizzo del portinaio (prima riga di portinaio.txt): solo https, senza il segnaposto del pacchetto
+function pulisciPortinaio(x){const m=/https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?::\d+)?/.exec(String(x||""));return m&&!/il-tuo-nome/i.test(m[0])?m[0].toLowerCase():"";}
+function caricaPortinaio(){
+  if(!portP)portP=(async()=>{
+    try{const r=await fetchT("portinaio.txt",{cache:"no-store"},15000);
+      if(r.ok){const u=pulisciPortinaio(await r.text());if(u!==PORTINAIO||leggi_ls(PORT_K)!==u){PORTINAIO=u;scrivi_ls(PORT_K,u||null);if(conn&&PM()&&u)idbSet("sw-conn",{t:conn.t,u:u});}}}
+    catch(_){} // senza campo: resta quello di prima
+    finally{portP=null;}
+    return PORTINAIO;
+  })();
+  return portP;
+}
+async function portinaioPronto(){if(!PORTINAIO)PORTINAIO=pulisciPortinaio(leggi_ls(PORT_K));return PORTINAIO||await caricaPortinaio();}
+// POST al portinaio senza chiave del telefono (per /collega): {stato, j}
+async function chiediPortinaio(via,corpo,ms){
+  const u=await portinaioPronto();if(!u)throw {code:"senza"};
+  let r;try{r=await fetchT(u+via,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(corpo)},ms||30000);}catch(_){throw {code:"rete"};}
+  let j=null;try{j=await r.json();}catch(_){}
+  return {stato:r.status,j:j&&typeof j==="object"?j:{}};
+}
+const RE_CHIAVE_P=/^[a-z0-9]{2,40}\.[A-Za-z0-9_-]{30,100}$/;
+function connDaRisposta(j){
+  if(!(j&&RE_CHIAVE_P.test(String(j.chiave||""))&&String(j.autista||"").trim()&&/^[a-z0-9]{2,40}$/.test(String(j.telefono||""))))return null;
+  if(String(j.chiave).split(".")[0]!==j.telefono)return null;
+  return {modo:"p",t:String(j.chiave),a:String(j.autista).trim(),id:String(j.autistaId||""),p:String(j.telefono),at:new Date().toISOString()};
+}
 // dalla 1.12 (facoltativo): il codice dell'app Dropbox dell'ufficio («App key» nella console di Dropbox).
 // Se è scritto qui, l'app accetta solo i link di quell'app; se è vuoto, accetta il primo link e poi riconosce i link diversi.
 const APP_DROPBOX="";
@@ -1978,7 +2002,10 @@ function etichettaDispositivo(){
   return dev+" · "+br;
 }
 // il codice del QR: <indirizzo>#c=<base64url di {"v":1,"k":…,"r":…,"a":…,"p":…}>
+// dalla 1.30 anche <indirizzo>#q=<codice dell'Agenda> (24 lettere, vale una volta) o #q=<telefono>.<codice> (icona sulla Home)
 function leggiCodiceDalLink(){
+  const mq=/[#&]q=([A-Za-z0-9.]{16,120})/.exec(location.hash||"");
+  if(mq){try{history.replaceState(null,"",location.pathname+location.search);}catch(_){}return {q:mq[1]};}
   const m=/[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash||"");if(!m)return null;
   try{history.replaceState(null,"",location.pathname+location.search);}catch(_){} // il link non deve restare in vista
   try{
@@ -2000,6 +2027,7 @@ async function fetchT(url,o,ms){
 }
 const tempoPer=(url,o)=>url.indexOf(DBX_CONT)===0&&o&&o.body&&typeof o.body!=="string"?120000:45000;
 async function token(forza){
+  if(PM())return ""; // dalla 1.30: con il codice non c'è nessun permesso Dropbox sul telefono
   if(!forza&&tok&&Date.now()<tok.exp)return tok.a;
   let r;
   try{r=await fetchT(DBX_API+"/oauth2/token",{method:"POST",body:new URLSearchParams({grant_type:"refresh_token",refresh_token:conn.r,client_id:conn.k})},30000);}
@@ -2010,6 +2038,14 @@ async function token(forza){
 }
 const argH=o=>JSON.stringify(o).replace(/[\u007f-￿]/g,c=>"\\u"+("000"+c.charCodeAt(0).toString(16)).slice(-4));
 async function chiama(url,opz,giaRiprovato){
+  if(PM()){ // dalla 1.30: stesse richieste, ma al portinaio e con la chiave del telefono
+    const u=await portinaioPronto();if(!u)throw {code:"rete",testo:"manca l'indirizzo del portinaio (portinaio.txt)"};
+    let r;
+    try{r=await fetchT(u+url.slice(url.indexOf("/2/")),Object.assign({},opz,{headers:Object.assign({Authorization:"Bearer "+conn.t},opz.headers||{})}),tempoPer(url,opz));}catch(_){throw {code:"rete"};}
+    if(r.status===401){let x="";try{x=await r.text();}catch(_){}if(/bloccato/.test(x))throw {code:"bloccato"};if(/scollegato/.test(x))throw {code:"bloccato",scoll:true};throw {code:"rete"};} // bloccato dall'ufficio: si cancella tutto; chiave che non vale più («scollegato»): i dati restano
+    if(r.status===429||r.status>=500)throw {code:"rete"};
+    return r;
+  }
   const t=await token();let r;
   try{r=await fetchT(url,Object.assign({},opz,{headers:Object.assign({Authorization:"Bearer "+t},opz.headers||{})}),tempoPer(url,opz));}catch(_){throw {code:"rete"};}
   if(r.status===401&&!giaRiprovato){tok=null;await token(true);return chiama(url,opz,true);}
@@ -2193,7 +2229,7 @@ function soloMio(j,c){
   return {ridotto:true,autistiId:[],dal:j.dal,al:j.al,ritirato:!!j.ritirato,busta:b,mezzo:m};
 }
 function normR(){
-  ["fogli","ufficio","spese","speseRev","letti","inviato","mesi","recupero","pastiRev","visti","insieme","tappe"].forEach(k=>{if(!R[k]||typeof R[k]!=="object")R[k]={};});
+  ["fogli","ufficio","spese","speseRev","letti","inviato","mesi","recupero","pastiRev","visti","insieme","tappe","tappeScritte"].forEach(k=>{if(!R[k]||typeof R[k]!=="object")R[k]={};});
   Object.keys(R.fogli).forEach(c=>{const f=R.fogli[c];if(f&&f.j&&!f.j.ridotto&&!mioFoglio(f.j))f.j=soloMio(f.j,c);}); // pulizia dei fogli degli altri salvati dalle versioni precedenti
 }
 const speseVuote=()=>({righe:[],kmPartenza:"",kmRientro:"",note:"",consegnata:null});
@@ -2276,21 +2312,36 @@ async function righeDelPdf(buf){
   return out;
 }
 // si leggono solo i PDF che servono: fogli con stesso cliente, giorni e ora di un foglio dell'autista (al massimo 6 per volta).
-// Il proprio PDF resta sul telefono (serve anche per aprirlo); quello di un collega si legge e non si conserva.
-async function aggiornaTappe(){
+// Il proprio PDF resta sul telefono (serve anche per aprirlo).
+// Dalla 1.30: l'impronta delle proprie tappe si scrive in tappe.json, nella cartella del proprio foglio ({v:1,rev,k,at}:
+// solo l'impronta cifrata, niente itinerario); dei colleghi si legge solo il loro tappe.json. Il PDF di un collega lo legge
+// ancora, se tappe.json non c'è, solo un telefono con il link vecchio (finché tutti non sono ricollegati con il codice).
+async function aggiornaTappe(cart){
   if(!R.tappe||typeof R.tappe!=="object")R.tappe={};
+  if(!R.tappeScritte||typeof R.tappeScritte!=="object")R.tappeScritte={};
+  cart=cart||{};let salvare=false;
   const gruppo=c=>{const f=R.fogli[c];return f?(f.g||(f.j&&mioFoglio(f.j)?infoGruppo(f.j):null)):null;};
   const ore={};Object.keys(R.fogli).forEach(c=>{const f=R.fogli[c];if(f&&mioFoglio(f.j)){const kb=chiaveBase(f.j);if(kb)ore[kb]=String(f.j.ora||"");}});
   const perBase={};Object.keys(R.fogli).forEach(c=>{const g=gruppo(c);if(g&&g.kb&&ore[g.kb]!==undefined)(perBase[g.kb]=perBase[g.kb]||[]).push(c);});
   const servono=new Set();Object.values(perBase).forEach(l=>{if(l.length>1)l.forEach(c=>servono.add(c));});
   let cambiato=false;
   Object.keys(R.tappe).forEach(c=>{if(!servono.has(c)){delete R.tappe[c];cambiato=true;}});
-  const daLeggere=[...servono].filter(c=>{const g=gruppo(c),t=R.tappe[c];return g&&!(t&&t.rev===g.pdfRev);}).slice(0,6);
-  if(!daLeggere.length)return cambiato;
-  try{await pdfjs();}catch(_){return cambiato;} // lettore dei PDF non disponibile ora (senza rete la prima volta): si riprova dopo
+  Object.keys(R.tappeScritte).forEach(c=>{if(!R.fogli[c]){delete R.tappeScritte[c];salvare=true;}});
+  const mioC=c=>!!(R.fogli[c]&&mioFoglio(R.fogli[c].j)),fileT=c=>(cart[c]&&cart[c]["tappe.json"])||"";
+  // da rifare: impronta mancante o di un PDF vecchio (ma un tappe.json del collega già letto e non ancora rifatto non si rilegge)
+  const daLeggere=[...servono].filter(c=>{const g=gruppo(c),t=R.tappe[c];return g&&!(t&&t.rev===g.pdfRev)&&!(t&&t.f&&t.f===fileT(c))&&(mioC(c)||!PM()||!!fileT(c));}).slice(0,6); // con il codice: un collega senza tappe.json non toglie il posto ai propri fogli
+  let pdfNo=false;
   for(const c of daLeggere){
-    const g=gruppo(c),mio=!!(R.fogli[c]&&mioFoglio(R.fogli[c].j));
+    const g=gruppo(c),mio=mioC(c);
     try{
+      if(!mio&&fileT(c)){ // dalla 1.30: l'impronta scritta dal telefono del collega
+        const x=await scaricaJson(c+"/tappe.json"),j=x&&x.j;
+        R.tappe[c]=j&&typeof j==="object"&&String(j.rev)===g.pdfRev&&typeof j.k==="string"?{rev:g.pdfRev,k:j.k.slice(0,40),f:fileT(c)}:{rev:"",k:"",f:fileT(c)};
+        cambiato=true;continue;
+      }
+      if(!mio&&PM())continue; // con il codice il PDF di un collega non si legge: si aspetta il suo tappe.json
+      if(pdfNo)continue;
+      try{await pdfjs();}catch(_){pdfNo=true;continue;} // lettore dei PDF non disponibile ora (senza rete la prima volta): si riprova dopo
       let buf=null;
       if(mio)buf=await pdfDel({cartella:c,pdfRev:g.pdfRev});
       else{const d=await scarica(c+"/foglio.pdf");buf=d&&d.buf;}
@@ -2302,7 +2353,17 @@ async function aggiornaTappe(){
       R.tappe[c]={rev:g.pdfRev,k:""};cambiato=true;           // PDF illeggibile: niente «insieme» finché non cambia
     }
   }
-  if(cambiato)salvaR();
+  // dalla 1.30: l'impronta dei propri fogli va in tappe.json, per i colleghi dello stesso lavoro (al massimo 6 per volta)
+  let scritte=0;
+  for(const c of servono){
+    if(scritte>=6)break;
+    const g=gruppo(c),t=R.tappe[c];if(!g||!mioC(c)||!t||t.rev!==g.pdfRev)continue;
+    const segno=t.rev+"|"+t.k;if(R.tappeScritte[c]===segno)continue;
+    scritte++;
+    try{await scrivi(c+"/tappe.json",JSON.stringify({v:1,rev:t.rev,k:t.k,at:new Date().toISOString()}));R.tappeScritte[c]=segno;salvare=true;}
+    catch(e){if(e&&e.code==="bloccato")throw e;} // si riprova al prossimo aggiornamento
+  }
+  if(cambiato||salvare)salvaR();
   return cambiato;
 }
 const elencoE=a=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" e "+a[a.length-1];
@@ -2477,7 +2538,7 @@ function pulisciVisti(){
   if(!R)return;if(!R.visti||typeof R.visti!=="object")R.visti={};const lim=piu(OGGI,-7);
   Object.keys(R.visti).forEach(g=>{const v=R.visti[g];if(!/^\d{4}-\d\d-\d\d$/.test(g)||g<lim||!v||(v.c!=="RI"&&v.c!=="RM"))delete R.visti[g];});
 }
-function vistiJson(){pulisciVisti();const g={};Object.keys(R.visti).sort().forEach(k=>{g[k]={c:R.visti[k].c,at:String(R.visti[k].at||"")};});return {v:1,autista:conn.a,autistaId:MIO_ID,app:"1.29",giorni:g};}
+function vistiJson(){pulisciVisti();const g={};Object.keys(R.visti).sort().forEach(k=>{g[k]={c:R.visti[k].c,at:String(R.visti[k].at||"")};});return {v:1,autista:conn.a,autistaId:MIO_ID,app:"1.30",giorni:g};}
 function registraVisto(){
   const f=fermoAperto;if(!f||!S||S.dati!=="reale"||!R||!conn)return;
   pulisciVisti();const c=f.t==="RM"?"RM":"RI",v=R.visti[f.g];
@@ -2495,7 +2556,7 @@ function daInviare(){
   return n;
 }
 function gestisciErrore(e){
-  if(e&&e.code==="bloccato")return cambioIn?null:bloccato(); // durante il cambio di collegamento non si cancella niente
+  if(e&&e.code==="bloccato")return cambioIn?null:bloccato(e); // durante il cambio di collegamento non si cancella niente
   ultimoErrore={at:new Date().toISOString(),t:e&&e.code==="rete"?(navigator.onLine===false?"Telefono senza internet":"Dropbox non raggiungibile in questo momento"):"Dropbox ha risposto "+((e&&e.stato)||"?")+": "+String((e&&e.testo)||(e&&e.code)||"errore").replace(/\s+/g," ").slice(0,160)};
   if(e&&e.code==="rete")return statoSync(navigator.onLine===false?"senza rete: salvato sul telefono":"ufficio non raggiungibile: riprovo","no");
   console.warn("Collegamento",e);statoSync("problema con l'ufficio: riprovo","no");
@@ -2683,7 +2744,7 @@ function proteggiDati(){
 }
 function segnaAttesaPw(){if(!conn)return;if(!chiedePwAt)chiedePwAt=new Date().toISOString();scriviTelefono().catch(()=>{});}
 function telefonoJson(){
-  return {v:1,autista:conn.a,collegatoAt:conn.at,ultimoAccesso:aperturaAt,dispositivo:etichettaDispositivo(),app:"1.29",
+  return {v:1,autista:conn.a,collegatoAt:conn.at,collegamento:PM()?"codice":"chiave",ultimoAccesso:aperturaAt,dispositivo:etichettaDispositivo(),app:"1.30",
     aggiornatoAt:(R&&R.ultimo)||"",ultimoInvio:(R&&R.ultimoInvio)||"",daInviare:R?daInviare():0,
     problema:ultimoErrore?{at:String(ultimoErrore.at||""),t:String(ultimoErrore.t||"").slice(0,160)}:null,
     chiedePassword:chiedePwAt||"",datiProtetti:datiProtetti};
@@ -2704,9 +2765,10 @@ function aggiorna(){
     statoSync("aggiorno…","via");let cambiato=false;
     try{
       await token(); /* dalla 1.27: il permesso una volta sola; poi riposi e rimesse partono subito, per conto loro, mentre sotto si leggono i fogli */
+      if(!PM()&&await passaAlCodice())telefonoScritto=false; // dalla 1.30: l'ufficio ha già collegato con il codice questo telefono (l'ufficio vede «codice»)
       const riposiP=leggiRiposi();
       if(!telefonoScritto){await scriviTelefono();telefonoScritto=true;}
-      if(!conn.acc){try{const me=await rpc("users/get_current_account",null);if(me&&me.account_id){conn.acc=String(me.account_id);scriviJ(CONN_K,conn);}}catch(e){if(e&&e.code==="bloccato")throw e;}} // dalla 1.12: il Dropbox dell'ufficio, per riconoscere i link falsi
+      if(!PM()&&!conn.acc){try{const me=await rpc("users/get_current_account",null);if(me&&me.account_id){conn.acc=String(me.account_id);scriviJ(CONN_K,conn);}}catch(e){if(e&&e.code==="bloccato")throw e;}} // dalla 1.12: il Dropbox dell'ufficio, per riconoscere i link falsi
       const voci=await elenca("/servizi"),cart={};
       for(const v of voci){if(v[".tag"]!=="file")continue;const m=/^(\/servizi\/\d{4}\/[a-z0-9_-]+)\/([^/]+)$/.exec(v.path_lower||"");if(!m)continue;(cart[m[1]]=cart[m[1]]||{})[m[2]]=v.rev;}
       cambiato=daRifare||!!R.sospeso; /* dalla 1.27: quello che un giro interrotto non ha fatto in tempo a mostrare */
@@ -2732,7 +2794,7 @@ function aggiorna(){
         }
         if(riapertaSe(c))cambiato=true;
       }
-      if(!R.pastiSpostati)await spostaPasti();
+      if(!R.pastiSpostati&&!PM())await spostaPasti(); // dalla 1.30: con il codice la vecchia cartella /pasti non si vede
       const pv=await elenca(PASTI+MIO_ID);
       for(const v of pv){
         if(v[".tag"]!=="file")continue;const m=/\/(\d{4}-\d\d)\.json$/.exec(v.path_lower||"");if(!m)continue;const k=m[1];
@@ -2750,8 +2812,8 @@ function aggiorna(){
         Object.keys(x.j.recupero||{}).forEach(d=>{if(/^\d{4}-\d\d-\d\d$/.test(d))R.recupero[d]=x.j.recupero[d]==="no"?"no":"fatto";});
         R.pastiRev[k]=x.rev;if(!sporco)R.inviato["pasti:"+k]=impronta(pastiJson(k));cambiato=true;
       }
-      let esitoRiposi=await riposiP;if(esitoRiposi==="no")esitoRiposi=await leggiRiposi();if(esitoRiposi==="bloccato")throw {code:"bloccato"};if(riposiNuovi){riposiNuovi=false;cambiato=true;} /* dalla 1.27: già letti all'inizio; se quella lettura è andata male, un secondo tentativo qui */
-      try{if(await aggiornaTappe())cambiato=true;}catch(e){if(e&&e.code==="bloccato")throw e;} // dalla 1.19: tappe dai PDF per «insieme»
+      let esitoRiposi=await riposiP;if(esitoRiposi==="no")esitoRiposi=await leggiRiposi();if(esitoRiposi==="bloccato")throw riposiErr&&riposiErr.code==="bloccato"?riposiErr:{code:"bloccato"};if(riposiNuovi){riposiNuovi=false;cambiato=true;} /* dalla 1.27: già letti all'inizio; se quella lettura è andata male, un secondo tentativo qui */
+      try{if(await aggiornaTappe(cart))cambiato=true;}catch(e){if(e&&e.code==="bloccato")throw e;} // dalla 1.19: tappe dai PDF per «insieme» (dalla 1.30 quelle dei colleghi da tappe.json)
       delete R.sospeso;if(esitoRiposi==="ok")R.ultimo=new Date().toISOString();salvaR();
       if(cambiato&&S&&S.dati==="reale"){S.servizi=costruisciServizi();togliCrocetteSenzaFoglio();ridisegna();if(ieriChiesto&&insiemeDaMostrare())setTimeout(insiemeQuandoLibero,600);}
       daRifare=false;
@@ -2809,7 +2871,7 @@ async function mostraPdf(s){
   let buf;
   try{buf=await pdfDel(s);}
   catch(e){
-    if(!aperto||aperto.giroPdf!==giro)return;if(e&&e.code==="bloccato")return bloccato();
+    if(!aperto||aperto.giroPdf!==giro)return;if(e&&e.code==="bloccato")return bloccato(e);
     const manca=e&&e.code==="manca";
     box.innerHTML='<div class="empty-state"><b>'+(manca?"Foglio non ancora arrivato":"Serve internet per aprire il foglio")+'</b>'+(manca?"Riprova tra poco.":"La prima volta il foglio si scarica: riprova quando c\'è campo.")+'</div><button class="btn ghost" data-az="riprova-pdf" style="margin-top:12px">Riprova</button>';
     return;
@@ -2838,7 +2900,7 @@ async function mostraPdf(s){
 // appena lo schermo è libero mostra «Ehi, c'è un aggiornamento!», la scarica con l'avanzamento vero, la mette nella copia
 // dell'app sul telefono e si riavvia da sola; dopo il riavvio dice «Aggiornata!». La copia dell'app la tiene il service
 // worker (sw.js 1.2): così l'app si apre subito, anche senza campo.
-const VERSIONE_APP="1.29",AGG_K="laterra-autisti-aggiornata",APP_CACHE="laterra-app",SEGNO_VER=/La Terra Autisti - versione (\d+(?:\.\d+)+)/;
+const VERSIONE_APP="1.30",AGG_K="laterra-autisti-aggiornata",APP_CACHE="laterra-app",SEGNO_VER=/La Terra Autisti - versione (\d+(?:\.\d+)+)/;
 const FILE_APP=["index.html","manifest.webmanifest","img/bus.png","img/ruota.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","vendor/pdf.min.mjs","vendor/pdf.worker.min.mjs"];
 const BUS_SVG=(cls)=>'<svg class="'+cls+'" viewBox="0 0 1000 308" aria-hidden="true"><ellipse cx="500" cy="300" rx="470" ry="8" fill="rgba(0,0,0,.28)"/><image href="img/bus.png" width="1000" height="308"/>'+[216.15,698.46].map(x=>'<image class="ruota" href="img/ruota.png" x="'+x+'" y="210.77" width="92" height="92"/>').join("")+'</svg>';
 function piuNuova(a,b){const x=String(a||"").split(".").map(Number),y=String(b||"").split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}return false;}
@@ -3007,7 +3069,7 @@ async function attivaNotifiche(){
     R.push=Object.assign({domani:{on:true,ora:"20:00"}},R.push||{});
     await iscrizione(pub,false);R.push.on=true;R.push.pub=pub;salvaR();
     await scriviPush();toast("Notifiche attive");renderProfilo();
-  }catch(e){if(e&&e.code==="bloccato")return bloccato();di("Non sono riuscito ad attivarle: "+(e&&e.message||e&&e.code||"errore")+". Riprova.");}
+  }catch(e){if(e&&e.code==="bloccato")return bloccato(e);di("Non sono riuscito ad attivarle: "+(e&&e.message||e&&e.code||"errore")+". Riprova.");}
 }
 async function disattivaNotifiche(){
   try{const reg=await swPronto(),sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();}catch(_){}
@@ -3063,8 +3125,15 @@ function linkTelefono(){
   return location.pathname+location.search+"#c="+btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 }
 let homePronta=false,homeTimer=null;
-function homePrepara(){
-  if(!conn)return;if(IPHONE){try{history.replaceState(null,"",linkTelefono());}catch(_){}} // dalla 1.12: solo su iPhone (su Android l'icona usa la memoria di Chrome e il codice non serve)
+async function homePrepara(){
+  if(!conn)return;
+  if(IPHONE&&PM()){ // dalla 1.30: l'icona riceve una chiave sua con un codice che vale 30 minuti e una volta sola
+    toast("Preparo l'icona…");let x=null;
+    try{const u=await portinaioPronto();if(u){const r=await fetchT(u+"/trasferisci",{method:"POST",headers:{Authorization:"Bearer "+conn.t}},30000);if(r.ok)x=await r.json();}}catch(_){}
+    if(!x||!/^[a-z0-9]{2,40}\.[A-Z2-7]{16,64}$/.test(String(x.codice||"")))return toast("Serve internet per preparare l'icona: riprova quando c'è campo");
+    try{history.replaceState(null,"",location.pathname+location.search+"#q="+x.codice);}catch(_){}
+  }
+  else if(IPHONE){try{history.replaceState(null,"",linkTelefono());}catch(_){}} // dalla 1.12: solo su iPhone (su Android l'icona usa la memoria di Chrome e il codice non serve)
   homePronta=true;clearTimeout(homeTimer);homeTimer=setTimeout(homeFatto,10*60000);vai("profilo");profiloImpostazioni=true;renderProfilo(); // dalla 1.10 le istruzioni stanno in Impostazioni
   setTimeout(()=>{const c=$("homeBox");if(c)c.scrollIntoView({block:"start",behavior:"smooth"});},60);
 }
@@ -3082,6 +3151,9 @@ function htmlHome(){
   return '<div class="riq" id="homeBox"><h4>Icona sulla schermata Home</h4><div class="campi"><ol class="passi-home">'+passi.map(x=>'<li>'+x+'</li>').join("")+'</ol><button class="btn ghost" data-az="home-fatto">Fatto</button></div></div>';
 }
 function incollaLink(testo){
+  const q=/[#&?]q=([A-Za-z0-9.]{16,120})/.exec(String(testo||"")),solo=String(testo||"").replace(/[\s-]/g,"");
+  if(q){location.hash="q="+q[1];return;} // dalla 1.30
+  if(/^[A-Za-z2-7]{24}$/.test(solo)){location.hash="q="+solo.toUpperCase();return;} // il codice scritto da solo
   const m=/[#&?]c=([A-Za-z0-9_-]{20,})/.exec(String(testo||""));
   if(!m){const e=$("gateMsg");if(e)e.textContent="Questo non è il link dell'ufficio. Copia tutto il messaggio con il link e riprova.";return;}
   location.hash="c="+m[1]; // la pagina si ricarica da sola e si collega
@@ -3094,13 +3166,13 @@ async function improntaPw(pw,sale,giri){
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 function gateApri(){gateModo="reale";const g=$("gate");g.hidden=false;g.classList.remove("via","fine");$("gateChi").hidden=true;$("gatePw").hidden=false;}
-function gateNonCollegato(msg){
+function gateNonCollegato(msg,scoll){
   gateApri();gateModo="fuori";
   $("gatePw").innerHTML='<h2>Collega il telefono</h2><p class="gate-sub">'+(msg||"Questo telefono non è ancora collegato all'ufficio.")+'</p>'+
     (STANDALONE?'<div class="gate-passi"><b>Come si fa</b><ol><li>Chiedi all\'ufficio di mandarti il link per il telefono (per esempio su WhatsApp).</li><li>Tieni il dito sul messaggio e tocca <b>Copia</b>.</li><li>Torna qui e tocca <b>Incolla il link</b>.</li></ol></div>'+
       '<div class="incolla"><button type="button" class="btn grande" data-az="incolla">Incolla il link</button><input id="gateLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="oppure tieni il dito qui e incolla"><p class="gate-msg" id="gateMsg" role="alert"></p></div>'
     :'<div class="gate-passi"><b>Come si fa</b><ol><li>Chiedi in ufficio il codice QR per il tuo telefono.</li><li>Inquadralo con la fotocamera.</li><li>Tocca il link che compare: l\'app si apre già collegata.</li></ol></div>')+
-    '<button type="button" class="gate-chiaro" data-az="gate-prova">Guarda la prova con i dati di esempio</button>';
+    (scoll?'<button type="button" class="gate-chiaro" data-az="scoll-riprova">Riprova</button>':'<button type="button" class="gate-chiaro" data-az="gate-prova">Guarda la prova con i dati di esempio</button>');
 }
 function gateCreaPassword(){
   gateApri();
@@ -3156,7 +3228,7 @@ async function provaAccessoReale(){
 let ieriChiesto=false;
 function entraReale(conScena){
   avviaSW();proteggiDati(); // dalla 1.20: dati protetti
-  if(conn)idbSet("sw-conn",{k:conn.k,r:conn.r}); // dalla 1.21: sw.js scarica subito i fogli annunciati dalle notifiche
+  if(conn)idbSet("sw-conn",PM()?{t:conn.t,u:PORTINAIO||pulisciPortinaio(leggi_ls(PORT_K))}:{k:conn.k,r:conn.r}); // dalla 1.21: sw.js scarica subito i fogli annunciati dalle notifiche (dalla 1.30 con il codice: dal portinaio)
   setTimeout(mostraNovita,700);setTimeout(()=>controllaAggiornamento(true),4000);setTimeout(aggiornamentoPeriodico,6000);
   if(chiedePwAt){chiedePwAt="";aperturaAt=new Date().toISOString();telefonoScritto=false;telefonoOk=false;telefonoErr=false;} // dalla 1.20: non più ferma sulla password
   const verso=/[#&]vai=mese/.test(location.hash)?"mese":"servizi";if(verso==="mese"){try{history.replaceState(null,"",location.pathname+location.search);}catch(_){}}
@@ -3168,10 +3240,11 @@ function entraReale(conScena){
   const finita=new Promise(ok=>{if(!(conApertura&&mostraApertura(ok)))ok();});
   chiudiGate(conScena,()=>{Promise.all([pronto,finita]).then(()=>{if(ieriChiesto||!S||S.dati!=="reale")return;ieriChiesto=true;aperturaDelGiorno(chiediIeri);setTimeout(fermoQuandoLibero,1200);});});
 }
-function bloccato(){
-  const firma=conn?firmaR(conn.r):"1";homeFatto();
+function bloccato(e){
+  if(e&&e.scoll&&conn&&PM())return scollegato(); // dalla 1.30: la chiave non vale più, ma il telefono non è bloccato
+  const firma=conn?(PM()?"p:"+conn.p:firmaR(conn.r)):"1";homeFatto();
   if(PUSH_OK)swPronto().then(r=>r.pushManager.getSubscription()).then(x=>x&&x.unsubscribe()).catch(()=>{});
-  scriviJ(CONN_K,null);scriviJ(STATO_K,null);scriviJ(N_K,null);scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(ULTIMO,null);scrivi_ls(BLOCCO_K,firma);
+  scriviJ(CONN_K,null);scriviJ(STATO_K,null);scriviJ(N_K,null);scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(ULTIMO,null);scrivi_ls(BLOCCO_K,firma);scrivi_ls(SCOLL_K,null);
   conn=null;R=null;tok=null;nonSalvato=false;statoGiro++;telefonoScritto=false;telefonoOk=false;telefonoErr=false;telefonoAt=0;
   idb().then(db=>{db.close();idbP=null;try{indexedDB.deleteDatabase("laterra-autisti");}catch(_){}}).catch(()=>{});
   aperto=null;$("vista").classList.remove("open");chiudiSheet();chiudiModale();S=null;
@@ -3179,6 +3252,22 @@ function bloccato(){
   statoSync("telefono scollegato","no");
   gateNonCollegato("<b>Telefono scollegato.</b> Chiedi in ufficio un nuovo codice QR.");
 }
+/* ---- dalla 1.30: telefono «da ricollegare» ----
+   La chiave di questo telefono non vale più (per esempio l'ufficio ha tolto l'accesso, o ha dato lo stesso telefono a un altro
+   autista), ma il telefono NON è bloccato. Lo schermo si chiude subito, però spese, foto e crocette non ancora inviate restano
+   sul telefono: partono appena lo si ricollega con il codice dello stesso autista. Un codice di un altro autista avvisa prima
+   che si perdono (come sempre). Solo «Blocca» dell'ufficio cancella tutto. */
+let scollMostrato=false;
+function scollegato(){
+  if(!conn)return;scrivi_ls(SCOLL_K,conn.p);
+  if(scollMostrato)return;scollMostrato=true;
+  try{if(R)salvaR();}catch(_){}
+  aperto=null;$("vista").classList.remove("open");chiudiSheet();chiudiModale();S=null;
+  ["v-servizi","v-mese","v-profilo"].forEach(k=>{$(k).innerHTML="";});
+  statoSync("telefono da ricollegare","no");
+  gateScollegato();
+}
+function gateScollegato(){gateNonCollegato("<b>Questo telefono va ricollegato.</b> Chiedi in ufficio un nuovo codice QR. Le spese, le foto e le crocette non ancora inviate restano sul telefono e partono appena lo ricolleghi.",true);}
 // ---- dalla 1.12: link di collegamento diverso da quello del telefono ----
 // Prima di usarlo: deve essere della stessa app Dropbox e dello stesso Dropbox dell'ufficio, l'autista deve confermare
 // e il telefono prova a mandare all'ufficio quello che non è ancora partito.
@@ -3198,6 +3287,119 @@ function gateLinkFalso(){
   $("gatePw").innerHTML='<h2>Link non valido</h2><p class="gate-sub"><b>Questo link non è dell\'ufficio La Terra.</b> Il telefono resta collegato come prima.</p>'+
     '<p class="gate-sub">Se qualcuno ti ha mandato questo link, avvisa l\'ufficio.</p><button class="btn grande" type="button" data-az="cambio-annulla">Va bene</button>';
 }
+// ---- dalla 1.30: collegamento con il codice dell'Agenda (link #q=) ----
+const MSG_SENZA="<b>L'app non sa ancora l'indirizzo del servizio dell'ufficio.</b> Avvisa l'ufficio (manca il portinaio).";
+function testoErrCodice(x,q){
+  const e=String((x&&x.j&&x.j.errore)||""),tr=/\./.test(q||""),st=x?x.stato:0;
+  if(st===410)return tr?"<b>Il codice dell'icona è scaduto</b> (vale 30 minuti). Riapri l'app da Safari e rifai l'icona sulla Home.":"<b>Il codice è scaduto.</b> Chiedi in ufficio un nuovo codice QR.";
+  if(st===403&&e==="bloccato")return "<b>Questo telefono è bloccato dall'ufficio.</b> Se è un errore, chiama l'ufficio.";
+  if(st===404||st===400)return tr?"<b>Il codice dell'icona non vale più</b> (è già stato usato). Riapri l'app da Safari e rifai l'icona sulla Home.":"<b>Questo codice è già stato usato o non è valido.</b> Ogni codice vale una volta sola: chiedi in ufficio un nuovo codice QR.";
+  return "<b>Il servizio dell'ufficio non risponde.</b> Riprova tra qualche minuto.";
+}
+const errRiprova=x=>!x||x.stato===429||x.stato>=500;
+function gateAttesa(tit,testo){gateApri();gateModo="fuori";$("gatePw").innerHTML='<h2>'+tit+'</h2><p class="gate-sub">'+testo+'</p><p class="gate-msg" id="gateMsg" role="alert"></p>';}
+// telefono senza collegamento: il codice si usa subito
+async function collegaCodice(q){
+  codiceIn=q;cambioIn=null;gateAttesa("Collega il telefono","Collego il telefono all'ufficio…");
+  let x;
+  try{x=await chiediPortinaio("/collega",{codice:q,dispositivo:etichettaDispositivo()});}
+  catch(e){return gateCodiceErr(e&&e.code==="senza"?MSG_SENZA:"<b>Serve internet per collegare il telefono.</b> Riprova quando c'è campo.",!(e&&e.code==="senza"));}
+  const nu=x.stato===200?connDaRisposta(x.j):null;
+  if(!nu)return gateCodiceErr(x.stato===200?"<b>Il servizio dell'ufficio ha risposto in modo strano.</b> Riprova tra qualche minuto.":testoErrCodice(x,q),x.stato===200||errRiprova(x));
+  codiceIn=null;
+  // telefono nuovo: si parte puliti (come con il link vecchio)
+  saltaIdb=true;scriviJ(N_K,null);scrivi_ls(SALTA_K,"1");idbDel(STATO_IDB);
+  scriviJ(STATO_K,null);scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(SCOLL_K,null);scrivi_ls(ULTIMO,null);
+  scriviJ(CONN_K,nu);
+  avvia();
+}
+/* dalla 1.30: app ancora con il vecchio link (per esempio l'icona sulla Home di iPhone, che ha una memoria sua: il QR del codice si
+   apre in Safari) mentre l'ufficio ha già collegato con il codice lo stesso telefono per lo stesso autista. Il portinaio le dà
+   una chiave sua e l'app passa al codice senza perdere niente. Si prova all'apertura e poi al massimo ogni 2 ore; mai errori. */
+async function passaAlCodice(){
+  try{
+    if(!conn||PM()||!conn.p||!R)return false;
+    const ult=Number(leggi_ls(CODICE_K))||0;if(ult&&Date.now()>=ult&&Date.now()-ult<2*3600000)return false;
+    const u=await portinaioPronto();if(!u)return false;
+    scrivi_ls(CODICE_K,String(Date.now()));
+    const t=await token(),vecchio=conn;
+    const r=await fetchT(u+"/aggiorna",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Dropbox "+t},body:JSON.stringify({telefono:vecchio.p,autista:vecchio.a,dispositivo:etichettaDispositivo()})},30000);
+    if(r.status!==200)return false;
+    const nu=connDaRisposta(await r.json());
+    if(!nu||conn!==vecchio||nu.p!==vecchio.p||idPulito(idDi(nu.a))!==idPulito(idDi(vecchio.a)))return false; // stesso telefono, stesso autista (stesse cartelle)
+    conn=nu;tok=null;scriviJ(CONN_K,nu);scrivi_ls(SCOLL_K,null);
+    idbSet("sw-conn",{t:nu.t,u:u});
+    return true;
+  }catch(_){return false;}
+}
+function gateCodiceErr(msg,riprova){
+  if(!riprova)return gateNonCollegato(msg);
+  gateApri();gateModo="fuori";
+  $("gatePw").innerHTML='<h2>Collega il telefono</h2><p class="gate-sub">'+msg+'</p><button class="btn grande" type="button" data-az="codice-riprova">Riprova</button>';
+}
+// telefono già collegato: prima si mostra a chi lo collega il codice e si chiede conferma (il codice non si usa ancora)
+async function gateCambioCodice(vecchio,q){
+  cambioIn={vecchio:vecchio,q:q,nuovo:null,forza:false};codiceIn=null;gateAttesa("Nuovo collegamento","Controllo il link…");
+  let x;
+  try{x=await chiediPortinaio("/collega",{codice:q,prova:true});}
+  catch(e){return gateCambioErr(e&&e.code==="senza"?MSG_SENZA:"<b>Serve internet per controllare il link.</b> Riprova quando c'è campo.",!(e&&e.code==="senza"));}
+  if(!cambioIn||cambioIn.q!==q)return;
+  if(x.stato!==200||!String(x.j.autista||"").trim())return gateCambioErr(testoErrCodice(x,q),errRiprova(x));
+  cambioIn.nuovo={a:String(x.j.autista).trim(),p:String(x.j.telefono||"")};
+  const nuovo=cambioIn.nuovo,stesso=stessoNome(vecchio.a,nuovo.a);
+  $("gatePw").innerHTML='<h2>Nuovo collegamento</h2><p class="gate-sub">Hai aperto un link per collegare questo telefono come <b>'+esc(nuovo.a)+'</b>'+(stesso?'':' (adesso è collegato come <b>'+esc(vecchio.a)+'</b>)')+'.</p>'+
+    '<p class="gate-sub">Usalo solo se te l\'ha mandato l\'ufficio. Dopo dovrai scegliere di nuovo la password.</p>'+
+    '<p class="gate-msg" id="gateMsg" role="alert"></p>'+
+    '<button class="btn grande" type="button" data-az="cambio-si" id="gateEntra">Sì, collega</button>'+
+    '<button type="button" class="gate-chiaro" data-az="cambio-annulla">No, lascia com\'era</button>';
+}
+function gateCambioErr(msg,riprova){
+  gateApri();gateModo="fuori";
+  $("gatePw").innerHTML='<h2>Nuovo collegamento</h2><p class="gate-sub">'+msg+'</p><p class="gate-sub">Il telefono resta collegato come prima.</p>'+
+    (riprova?'<button class="btn grande" type="button" data-az="codice-riprova">Riprova</button><button type="button" class="gate-chiaro" data-az="cambio-annulla">Lascia com\'era</button>'
+      :'<button class="btn grande" type="button" data-az="cambio-annulla">Va bene</button>');
+}
+function gateLinkVecchio(){
+  cambioIn=null;gateApri();gateModo="fuori";
+  $("gatePw").innerHTML='<h2>Link vecchio</h2><p class="gate-sub"><b>Questo telefono è già collegato con il codice dell\'ufficio</b>: i link del vecchio tipo non servono più. Il telefono resta collegato come prima.</p>'+
+    '<button class="btn grande" type="button" data-az="cambio-annulla">Va bene</button>';
+}
+async function confermaCambioCodice(){
+  const c=cambioIn;if(!c||!c.nuovo)return;const msg=$("gateMsg"),btn=$("gateEntra");btn.disabled=true;
+  // prima del cambio si manda all'ufficio quello che è rimasto sul telefono (spese, foto, crocette), con il collegamento di prima
+  conn=c.vecchio;MIO_ID=idDi(conn.a);tok=null;R=leggiJ(STATO_K)||nuovoR();normR();
+  await Promise.race([statoAvvio(false),new Promise(ok=>setTimeout(ok,6000))]);
+  msg.textContent="Mando all'ufficio quello che è rimasto sul telefono…";
+  for(let i=0;i<3&&daInviare();i++){try{await entro(invia(),90000);}catch(_){break;}if(ultimoErrore)break;}
+  const stesso=stessoNome(c.vecchio.a,c.nuovo.a),resto=daInviare();
+  if(resto&&!stesso&&!c.forza){
+    c.forza=true;btn.disabled=false;btn.textContent="Collega lo stesso";
+    msg.textContent="Attenzione: "+(resto===1?"una cosa non è ancora arrivata":resto+" cose non sono ancora arrivate")+" all'ufficio (spese, foto o crocette). Se colleghi il telefono come "+c.nuovo.a+" si perdono. Se puoi, prima chiama l'ufficio.";
+    return;
+  }
+  msg.textContent="Collego il telefono…";
+  let x;
+  try{x=await chiediPortinaio("/collega",{codice:c.q,dispositivo:etichettaDispositivo()});}
+  catch(e){btn.disabled=false;msg.innerHTML=e&&e.code==="senza"?MSG_SENZA:"Serve internet per collegare il telefono. Riprova quando c'è campo.";return;}
+  const nu=x.stato===200?connDaRisposta(x.j):null;
+  if(!nu){msg.innerHTML=x.stato===200?"Il servizio dell'ufficio ha risposto in modo strano. Riprova tra qualche minuto.":testoErrCodice(x,c.q);btn.disabled=!(x.stato===200||errRiprova(x));return;}
+  const ilStesso=stessoNome(c.vecchio.a,nu.a);
+  // le notifiche del vecchio collegamento non devono più arrivare qui
+  if(!ilStesso||nu.p!==c.vecchio.p){try{await entro(scrivi("/telefoni/push/"+c.vecchio.p+".json",JSON.stringify({v:1,autista:c.vecchio.a,telefono:c.vecchio.p,spento:true,at:new Date().toISOString()})),20000);}catch(_){}}
+  if(ilStesso){ // stesso autista: spese, foto e crocette restano sul telefono e partono con il collegamento nuovo
+    if(R.push)R.push.endpoint=null; // l'iscrizione alle notifiche si riscrive con il collegamento nuovo
+    salvaR();
+    try{await entro(idbFermoP||Promise.resolve(),4000);}catch(_){}
+  }else{ // un altro autista: si riparte puliti
+    if(PUSH_OK){try{const sub=await entro(swPronto().then(r=>r.pushManager.getSubscription()),5000);if(sub)await sub.unsubscribe();}catch(_){}}
+    R=null;statoGiro++;scriviJ(STATO_K,null);scriviJ(N_K,null);
+    try{const db=await entro(idb(),6000);db.close();idbP=null;indexedDB.deleteDatabase("laterra-autisti");}catch(_){}
+  }
+  scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(SCOLL_K,null);scrivi_ls(ULTIMO,null);
+  scriviJ(CONN_K,nu);
+  cambioIn=null;conn=null;R=null;tok=null;
+  location.reload();
+}
 function gateCambio(vecchio,nuovo){
   if(nuovo.k!==vecchio.k)return gateLinkFalso(); // un'altra app Dropbox: il link non viene dall'Agenda
   cambioIn={vecchio:vecchio,nuovo:nuovo,forza:false};gateApri();gateModo="fuori";
@@ -3209,7 +3411,8 @@ function gateCambio(vecchio,nuovo){
     '<button type="button" class="gate-chiaro" data-az="cambio-annulla">No, lascia com\'era</button>';
 }
 async function confermaCambio(){
-  const c=cambioIn;if(!c)return;const msg=$("gateMsg"),btn=$("gateEntra");btn.disabled=true;
+  const c=cambioIn;if(!c)return;if(c.q)return confermaCambioCodice(); // dalla 1.30
+  const msg=$("gateMsg"),btn=$("gateEntra");btn.disabled=true;
   msg.textContent="Controllo il link…";
   let accNuovo="",accVecchio=c.vecchio.acc||"",vivo=false;
   try{accNuovo=await accountDi(c.nuovo);}
@@ -3238,25 +3441,34 @@ async function confermaCambio(){
     R=null;statoGiro++;scriviJ(STATO_K,null);scriviJ(N_K,null);
     try{const db=await entro(idb(),6000);db.close();idbP=null;indexedDB.deleteDatabase("laterra-autisti");}catch(_){}
   }
-  scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(ULTIMO,null);
+  scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(SCOLL_K,null);scrivi_ls(ULTIMO,null);
   scriviJ(CONN_K,Object.assign({},c.nuovo,{acc:accNuovo}));
   cambioIn=null;conn=null;R=null;tok=null;
   location.reload();
 }
 function avvia(){
   const nuovo=leggiCodiceDalLink();
-  if(nuovo&&!nuovo.errore&&leggi_ls(BLOCCO_K)===firmaR(nuovo.r))return gateNonCollegato("<b>Telefono scollegato.</b> Chiedi in ufficio un nuovo codice QR.");
-  if(nuovo&&!nuovo.errore){
-    const v=leggiJ(CONN_K),vecchio=v&&v.k&&v.r&&v.a&&v.p?v:null;
+  if(nuovo&&nuovo.q){ // dalla 1.30: codice dell'Agenda (o dell'icona sulla Home)
+    const v=leggiJ(CONN_K),vecchio=connOk(v)?v:null;
+    if(!vecchio)return void collegaCodice(nuovo.q);
+    const tr=/^([a-z0-9]{2,40})\./.exec(nuovo.q);
+    if(!(tr&&vecchio.modo==="p"&&tr[1]===vecchio.p))return void gateCambioCodice(vecchio,nuovo.q);
+    // codice dell'icona di questo stesso telefono rimasto nell'indirizzo (Safari): è già collegato, si va avanti
+  }
+  if(nuovo&&!nuovo.q&&!nuovo.errore&&leggi_ls(BLOCCO_K)===firmaR(nuovo.r))return gateNonCollegato("<b>Telefono scollegato.</b> Chiedi in ufficio un nuovo codice QR.");
+  if(nuovo&&!nuovo.q&&!nuovo.errore){
+    const v=leggiJ(CONN_K),vecchio=connOk(v)?v:null;
     if(APP_DROPBOX&&nuovo.k!==APP_DROPBOX)return vecchio?gateLinkFalso():gateNonCollegato("<b>Questo link non è dell'ufficio La Terra.</b> Chiedi in ufficio il codice QR per il tuo telefono.");
     if(!vecchio){ // telefono nuovo: si parte puliti
       saltaIdb=true;scriviJ(N_K,null);scrivi_ls(SALTA_K,"1");idbDel(STATO_IDB); /* dalla 1.28: nemmeno la copia rimasta nell'archivio (il segno resta finché l'archivio non è stato riscritto) */
-      scriviJ(STATO_K,null);scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(ULTIMO,null);
+      scriviJ(STATO_K,null);scriviJ(PW_K,null);scrivi_ls(SESS,null);scrivi_ls(BLOCCO_K,null);scrivi_ls(SCOLL_K,null);scrivi_ls(ULTIMO,null);
       scriviJ(CONN_K,nuovo);
-    }else if(vecchio.r!==nuovo.r)return gateCambio(vecchio,nuovo); // dalla 1.12: un link diverso si usa solo dopo i controlli e la conferma
+    }else if(vecchio.modo==="p")return gateLinkVecchio(); // dalla 1.30: collegato con il codice, il link vecchio non serve più
+    else if(vecchio.r!==nuovo.r)return gateCambio(vecchio,nuovo); // dalla 1.12: un link diverso si usa solo dopo i controlli e la conferma
   }
   conn=leggiJ(CONN_K);
-  if(conn&&!(conn.k&&conn.r&&conn.a&&conn.p))conn=null;
+  if(!connOk(conn))conn=null;
+  if(conn&&PM()&&leggi_ls(SCOLL_K)===conn.p){MIO_ID=idDi(conn.a);scollMostrato=true;statoSync("telefono da ricollegare","no");return gateScollegato();} // dalla 1.30: si apre solo con un codice nuovo (o «Riprova»)
   if(conn){
     MIO_ID=idDi(conn.a);R=leggiJ(STATO_K)||nuovoR();normR();statoAvvio(saltaIdb);saltaIdb=false; /* dalla 1.28: si guarda anche la copia dell'archivio; il primo salvataggio parte appena è stata letta */
     statoSync("collegato all'ufficio","");
@@ -3272,7 +3484,7 @@ function avvia(){
 }
 setInterval(()=>{if(!(S&&S.dati==="reale")||document.hidden)return;if(iso(new Date())!==OGGI&&schermoLibero()&&!staScrivendo()&&!inviando)return location.reload(); /* dalla 1.27 */aggiorna();},120000);
 window.addEventListener("online",()=>{if(S&&S.dati==="reale"){riprovaN=0;aggiorna();}});
-window.addEventListener("hashchange",()=>{if(/[#&]c=/.test(location.hash))location.reload();}); // link del QR aperto con l'app già aperta
+window.addEventListener("hashchange",()=>{if(/[#&][cq]=/.test(location.hash))location.reload();}); // link del QR aperto con l'app già aperta
 
 /* ============ comandi ============ */
 function vai(v){
@@ -3333,10 +3545,6 @@ document.addEventListener("click",e=>{
       return chiedi("Togliere il Bus "+(i+2)+"?","Si cancellano la targa e i km di questo bus.","Togli","Annulla",()=>{s.spese.cambi.splice(i,1);salva();renderVista(false);});}
     case "salva-spesa":return salvaSpesa();
     case "elimina-spesa":{const s=serv(mod.sid),id=mod.id;return chiedi("Eliminare questa spesa?","La togli dalla busta. La foto dello scontrino viene eliminata.","Elimina","Annulla",()=>{const tolta=s.spese.righe.find(x=>x.id===id);s.spese.righe=s.spese.righe.filter(x=>x.id!==id);delete fotoGrandi[id];segnaFotoTolta(s.cartella,tolta);salva();chiudiSheet();renderVista();toast("Spesa eliminata");});}
-    case "salva-chiave":{const v=$("chiaveIn").value.trim();if(!v){toast("Incolla prima la chiave");return;}
-      try{localStorage.setItem(CHIAVE_AI,v);}catch(_){toast("Questo telefono non permette di salvarla");return;}
-      renderProfilo();return toast("Chiave salvata: la lettura è attiva");}
-    case "togli-chiave":try{localStorage.removeItem(CHIAVE_AI);}catch(_){}renderProfilo();return toast("Chiave tolta");
     case "consegna":{const s=serv(aperto.id),n=s.spese.righe.length,manca=kmMancanti(s);
       if(s.spese.righe.some(r=>r.fotoErr&&r.fotoLocale&&!r.fotoPath))return chiedi("Prima rifai la foto","In questa busta c'è uno scontrino con la foto da rifare (è segnato con ⚠). Tocca quella spesa: puoi rifare la foto oppure dire che non hai più lo scontrino. Poi consegna la busta.","Ho capito"); // dalla 1.28
       return chiedi("Consegnare la busta n. "+s.busta+"?",(n?n+(n===1?" spesa":" spese")+" per "+eur(totContanti(s)+totCarta(s)):"Nessuna spesa segnata")+". Rimanenza in busta: <b>"+eur(rimanenza(s))+"</b>."+(manca?"<br><br><b>Mancano dei km "+((s.spese.cambi||[]).length?"di fine di qualche bus":"al rientro")+".</b> Puoi consegnare lo stesso.":"")+"<br><br>Dopo la consegna non potrai più modificarla.","Consegna","Non ancora",()=>{s.spese.consegnata=new Date().toISOString();const vera=S.dati==="reale"&&!!s.cartella;if(vera)consegnaFresca.add(s.cartella);salva();renderVista();toast(vera?"Busta consegnata: la mando all'ufficio":"Consegnata all'ufficio");});}
@@ -3350,7 +3558,7 @@ document.addEventListener("click",e=>{
     case "not-attiva":return attivaNotifiche();
     case "not-spegni":return chiedi("Spegnere le notifiche?","Non riceverai più avvisi su questo telefono.","Spegni","Annulla",disattivaNotifiche);
     case "not-prova":{const m=$("notMsg");if(m)m.textContent="Invio la richiesta…";
-      return scriviPush({prova:new Date().toISOString()}).then(()=>{if(m)m.textContent="Fatto: la notifica arriva entro un paio di minuti. Puoi anche chiudere l'app.";}).catch(e=>{if(e&&e.code==="bloccato")return bloccato();if(m)m.textContent="Non riesco a mandarla: controlla internet e riprova.";});}
+      return scriviPush({prova:new Date().toISOString()}).then(()=>{if(m)m.textContent="Fatto: la notifica arriva entro un paio di minuti. Puoi anche chiudere l'app.";}).catch(e=>{if(e&&e.code==="bloccato")return bloccato(e);if(m)m.textContent="Non riesco a mandarla: controlla internet e riprova.";});}
     case "home-fatto":toast("Ora apri l'app dall'icona sulla Home");scrivi_ls(HOME_NO,"1");return homeFatto();
     case "home-no":scrivi_ls(HOME_NO,"1");toast("Va bene, puoi farlo più avanti");return renderServizi();
     case "incolla":{
@@ -3360,6 +3568,8 @@ document.addEventListener("click",e=>{
     case "gate-prova":return mostraGate();
     case "cambio-si":return confermaCambio();
     case "cambio-annulla":cambioIn=null;return avvia();
+    case "scoll-riprova":scrivi_ls(SCOLL_K,null);location.reload();return; // dalla 1.30: forse la chiave vale di nuovo
+    case "codice-riprova":if(cambioIn&&cambioIn.q)return gateCambioCodice(cambioIn.vecchio,cambioIn.q);if(codiceIn)return collegaCodice(codiceIn);return avvia(); // dalla 1.30
     case "aggiorna":toast("Aggiorno…");return aggiorna().then(()=>{if(S&&S.dati==="reale")renderProfilo();});
     case "riprova-pdf":{const s=aperto&&serv(aperto.id);if(s)mostraPdf(s);return;}
     case "gate-mostra":{const inp=$("gatePwIn"),vedi=inp.type==="password";inp.type=vedi?"text":"password";$("gateMostra").textContent=vedi?"Nascondi":"Mostra";return inp.focus();}
@@ -3385,6 +3595,7 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("modale"
 document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(iso(new Date())!==OGGI)return location.reload();if(S&&S.dati==="reale"){riapriTelefono();riprovaN=0;aggiorna();setTimeout(fermoQuandoLibero,900);}controllaAggiornamento(false);});
 setInterval(()=>{if(!document.hidden)controllaAggiornamento(false);},30*60000); // dalla 1.21
 
+caricaPortinaio(); // dalla 1.30: l'indirizzo del portinaio (portinaio.txt) si rilegge a ogni apertura
 if(!dopoAggiornamento()){avviaSW();avvia();} // dalla 1.21: «Aggiornata!» dopo il riavvio
 })();
 </script>

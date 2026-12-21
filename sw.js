@@ -1,4 +1,6 @@
-/* La Terra Autisti – service worker 1.3 (dall'app 1.22).
+/* La Terra Autisti – service worker 1.4 (dall'app 1.30).
+   Dalla 1.4: il telefono collegato con il codice dell'Agenda scarica il foglio annunciato dalla notifica dal portinaio
+   dell'ufficio, con la sua chiave (non ha più nessuna chiave Dropbox).
    Dalla 1.3: la copia dell'app non viene mai sostituita con una versione più vecchia (prima, subito dopo un aggiornamento,
    poteva tornare la versione di prima e l'aggiornamento ripartiva); dopo un aggiornamento la pagina si prende dal sito;
    le notifiche arrivate con l'app aperta non si ricordano come «arrivate mentre l'app era chiusa».
@@ -99,6 +101,13 @@ async function tokenDropbox(conn, forza) {
   const j = await r.json(); await idbSet("sw-token", { a: j.access_token, r: conn.r, exp: Date.now() + ((j.expires_in || 14400) - 300) * 1000 }); return j.access_token;
 }
 async function scaricaDropbox(conn, path) { // { rev, buf } oppure null se il file non c'è
+  if (conn.t && conn.u) { // dalla 1.4: collegato con il codice: dal portinaio
+    const r = await entro(fetch(conn.u + "/2/files/download", { method: "POST", headers: { Authorization: "Bearer " + conn.t, "Dropbox-API-Arg": argH({ path }) } }), 20000);
+    if (r.status === 409) return null;
+    if (!r.ok) throw new Error("download " + r.status);
+    let meta = {}; try { meta = JSON.parse(r.headers.get("Dropbox-API-Result") || "{}"); } catch (_) {}
+    return { rev: meta.rev || "", buf: await r.arrayBuffer() };
+  }
   for (let giro = 0; giro < 2; giro++) {
     const t = await tokenDropbox(conn, giro > 0);
     const r = await entro(fetch("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { Authorization: "Bearer " + t, "Dropbox-API-Arg": argH({ path }) } }), 20000);
@@ -113,7 +122,7 @@ async function scaricaDropbox(conn, path) { // { rev, buf } oppure null se il fi
 // foglio nuovo o aggiornato: foglio e PDF subito sul telefono (le chiavi le usa l'app: «pre:…» e «pdf:…»)
 async function prendiFoglio(d) {
   if (!d || !/^f-[a-z0-9_-]+$/.test(String(d.tag || "")) || /tolto/i.test(String(d.title || ""))) return;
-  const conn = await idbGet("sw-conn"); if (!conn || !conn.k || !conn.r) return;
+  const conn = await idbGet("sw-conn"); if (!conn || !((conn.k && conn.r) || (conn.t && conn.u))) return;
   const id = d.tag.slice(2), anno = new Date().getFullYear();
   const cartelle = d.c && /^\/servizi\/\d{4}\/[a-z0-9_-]+$/.test(d.c) ? [d.c] : [anno, anno + 1, anno - 1].map((y) => "/servizi/" + y + "/" + id);
   for (const c of cartelle) {

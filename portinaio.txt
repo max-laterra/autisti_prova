@@ -1,0 +1,5 @@
+https://portinaio-autisti.IL-TUO-NOME.workers.dev
+
+Nella prima riga va l'indirizzo del portinaio (Cloudflare, Worker «portinaio-autisti»), così come lo mostra Cloudflare.
+Finché c'è scritto IL-TUO-NOME, i telefoni non possono collegarsi con il codice e la lettura degli scontrini resta spenta.
+Questo indirizzo non è un segreto: senza il codice dell'ufficio non apre niente.
